@@ -161,10 +161,11 @@ const CAT={Kos:'🍞',Snacks:'🍬',Vrieskas:'🧊',Huishoudelik:'🧼',Ekstra:'
 const CATS=['Kos','Snacks','Vrieskas','Huishoudelik','Ekstra','Voorskot','Krag'];
 
 /* ---------- Toestand ---------- */
-let key=ls.get('wk-k',''),me=ls.get('wk-me',null);
+const BOM=!!window.BO_MODE,PFX=BOM?'wkbo-':'wk-';
+let key=ls.get(PFX+'k',''),me=ls.get(PFX+'me',null);
 let D=ls.get('wk-cache',{produkte:[],rekeninge:[],kassiere:[],lyne:[],afsluitings:[],instellings:{winkel_pct:20,verdeling:[]},vandag:ymd(new Date())});
 let queue=ls.get('wk-q',[]);
-let V=me&&key?'tuis':'kies',cart=null,cat='',q='',RG=null,BO={tab:'dash'};
+let V=me&&key?(BOM&&me.bo?'bo':'tuis'):'kies',cart=null,cat='',q='',RG=null,BO={tab:'dash'};
 const FOTO={};
 const P=id=>D.produkte.find(p=>p.id===id)||{naam:'?',kategorie:'Ekstra',prys:0};
 const RK=id=>D.rekeninge.find(r=>r.id===id)||{naam:'?',kleur:'#888'};
@@ -198,7 +199,7 @@ async function sync(){
   if(!key)return;
   try{const j=await api('sinkroniseer');
     if(j.fout==='nie_ingeteken'){signOut();return}
-    if(j.ok){me=j.ek;ls.set('wk-me',me);
+    if(j.ok){me=j.ek;ls.set(PFX+'me',me);
       // plaaslike verkope wat nog in die tou wag, bly sigbaar
       const pend=queue.filter(x=>x.action==='verkoop').flatMap(x=>localLines(x.body));
       D=Object.assign(D,j,{lyne:j.lyne.concat(pend)});delete D.ok;ls.set('wk-cache',D);loadPhotos();render()}}
@@ -218,8 +219,8 @@ function modal(html,wide){$('mbody').className='mbox'+(wide?' wide':'');$('mbody
 function closeModal(){$('modal').hidden=true;$('mbody').innerHTML=''}
 $('modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});
 function go(v){V=v;render();window.scrollTo(0,0)}
-function signOut(){D.kassiere.forEach(k=>delete k.pin);ls.set('wk-cache',D);key='';me=null;ls.del('wk-k');ls.del('wk-me');cart=null;go('kies')}
-$('out').onclick=()=>{if(V==='tuis'||V==='kies')signOut();else if(V==='nasien')go('verkoop');else if(V==='betaal')go('nasien');else go('tuis')};
+function signOut(){D.kassiere.forEach(k=>delete k.pin);ls.set('wk-cache',D);key='';me=null;ls.del(PFX+'k');ls.del(PFX+'me');cart=null;BD=null;go('kies')}
+$('out').onclick=()=>{if(V==='tuis'||V==='kies'||(BOM&&V==='bo'))signOut();else if(V==='nasien')go('verkoop');else if(V==='betaal')go('nasien');else go('tuis')};
 $('lang').onclick=()=>{lang=L[(L.indexOf(lang)+1)%3];ls.set('wk-lang',lang);render()};
 let idle;function poke(){clearTimeout(idle);idle=setTimeout(()=>{if(me&&V!=='bo'&&!(cart&&cart.lyne.length))signOut()},15*60000)}
 document.addEventListener('pointerdown',poke);
@@ -247,17 +248,17 @@ function amountPad(title,cb){let v='';
 function render(){
   $('lang').textContent=LN[L[(L.indexOf(lang)+1)%3]];
   $('who').textContent=me?'· '+me.naam:'';
-  $('out').hidden=V==='kies';$('out').textContent=V==='tuis'?'⏻ '+t().other:t().back;
+  $('out').hidden=V==='kies';$('out').textContent=(V==='tuis'||(BOM&&V==='bo'))?'⏻ Teken uit':t().back;
   ({kies:rKies,tuis:rTuis,rekening:rRek,verkoop:rSell,nasien:rReview,betaal:rPay,regstel:rReg,bo:rBO})[V]();
   offlineBar();
 }
 
 function rKies(){
-  const ks=D.kassiere.filter(k=>k.aktief!==false);
-  $('app').innerHTML=`<h1>${esc(t().who)}</h1>${ks.length?'':'<p class="note">Laai die kassiere… (is daar Wi-Fi?)</p>'}<div class="grid">${ks.map(k=>`<button class="tile" data-k="${esc(k.id)}"><span class="dot" style="background:${esc(k.kleur||'#5d6656')}">${ini(k.naam)}</span>${esc(k.naam)}</button>`).join('')}</div>`;
+  const ks=D.kassiere.filter(k=>k.aktief!==false&&(!BOM||k.bo!==false));
+  $('app').innerHTML=`<h1>${BOM?'🗂️ Back office · wie is jy?':esc(t().who)}</h1>${ks.length?'':'<p class="note">Laai die kassiere… (is daar Wi-Fi?)</p>'}<div class="grid">${ks.map(k=>`<button class="tile" data-k="${esc(k.id)}"><span class="dot" style="background:${esc(k.kleur||'#5d6656')}">${ini(k.naam)}</span>${esc(k.naam)}</button>`).join('')}</div>`;
   $('app').onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;const k=KS(b.dataset.k);
     pinPad(k.naam+' · '+t().pin,async pin=>{
-      try{const j=await api('teken_in',{id:k.id,pin});if(!j.ok)return false;key=j.sleutel;me=j.ek;ls.set('wk-k',key);ls.set('wk-me',me);closeModal();go('tuis');sync();return true}
+      try{const j=await api('teken_in',{id:k.id,pin});if(!j.ok)return false;key=j.sleutel;me=j.ek;ls.set(PFX+'k',key);ls.set(PFX+'me',me);closeModal();if(BOM){if(!me.bo){signOut();alertBox('Net Jaco, Lizelle en Kate kan in die back office werk.');return true}BO={tab:'dash'};go('bo');sync().then(()=>boLoad())}else{go('tuis');sync()}return true}
       catch(e){modal('<p>Geen verbinding nie. Aanmeld het Wi-Fi nodig.</p><button class="btn" onclick="closeModal()">OK</button>');return true}});};
 }
 
@@ -685,7 +686,8 @@ function boInst(){const I=D.instellings||{winkel_pct:20,verdeling:[]};const v=(I
 
 /* ---------- Begin ---------- */
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
-render();loadCashiers();if(key)sync();flush();poke();
+if(BOM){document.title='Winkel Back office';document.querySelector('.top b').textContent='🗂️ Winkel Back office'}
+render();loadCashiers();if(key)sync().then(()=>{if(V==='bo')boLoad()});flush();poke();
 </script>
 </body>
 </html>
