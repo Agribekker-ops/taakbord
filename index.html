@@ -387,7 +387,14 @@ function render(){
   if(view==='bord')renderWall();else if(view==='skuif')renderPlan();else if(view==='work')renderWork();else renderAdmin();
 }
 async function renderLogin(){
-  if(window.IS_BORD){$('l-faces').innerHTML=`<div style="text-align:center;padding:40px 10px;width:100%"><div style="font-size:96px">📷</div><div style="font-size:clamp(26px,4vw,40px);font-weight:700">Skandeer die bord se QR-kode</div><p class="note" style="font-size:18px">Jaco: Admin › mense › Winkel-bord › QR-kaart</p></div>`;$('pinbox').hidden=true;return}
+  if(window.IS_BORD){$('l-faces').innerHTML=`<div style="text-align:center;padding:40px 10px;width:100%"><div style="font-size:96px">📷</div><div style="font-size:clamp(26px,4vw,40px);font-weight:700">Skandeer die bord se QR-kode</div><p class="note" style="font-size:18px">Jaco: Admin › mense › Winkel-bord › QR-kaart</p>
+    <div style="max-width:560px;margin:24px auto 0;display:grid;gap:10px"><div style="font-weight:700;font-size:20px">Of plak die bord se skakel hier:</div>
+    <input id="bordcode" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://agribekker-ops.github.io/bord/?k=…" style="min-height:56px;font-size:18px;padding:0 14px;border-radius:12px;border:2px solid var(--line);background:var(--card)">
+    <button class="btn ok" id="bordgo" style="min-height:56px;font-size:20px">OK</button><p class="note" id="bordmsg"></p></div></div>`;$('pinbox').hidden=true;
+    $('bordgo').onclick=async()=>{const v=$('bordcode').value.trim(),m=v.match(/[?&]k=([0-9a-f]{16,})/i)||v.match(/^([0-9a-f]{16,})$/i);
+      if(!m){$('bordmsg').textContent='Plak die hele skakel (dit eindig met ?k= en \'n lang kode).';return}
+      $('bordmsg').textContent='…';try{const j=await api('teken_in',{qr:m[1]});if(j.ok){key=j.sleutel;ls.set('tb-k',key);me=j.ek;view='bord';render();await sync()}else $('bordmsg').textContent='Die kode werk nie (meer) nie. Maak \'n nuwe QR-kaart in Admin.'}catch(e){$('bordmsg').textContent='Geen sein nie. Probeer weer.'}};
+    return}
   if(!API){$('l-faces').innerHTML='<p class="note">Die app is nog nie aan die Sheet gekoppel nie (config.js).</p>';return}
   if(!$('l-faces').dataset.done){$('l-faces').innerHTML='<p class="note">Laai…</p>';
     try{const j=await api('mense');$('l-faces').dataset.done=1;$('l-faces').innerHTML=(j.mense||[]).map(w=>`<button class="face" data-pick="${esc(w.id)}" data-name="${esc(w.naam)}">${dot(w,84)}${esc(w.naam)}</button>`).join('')}
