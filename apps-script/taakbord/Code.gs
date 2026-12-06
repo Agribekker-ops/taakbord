@@ -1,5 +1,5 @@
 /**
- * Agri Bekker Taakbord (v8) – die brug tussen die app en hierdie Google Sheet.
+ * Agri Bekker Taakbord (v9) – die brug tussen die app en hierdie Google Sheet.
  * Plak hierdie hele lêer in Extensions › Apps Script (vervang alles wat daar staan).
  * Kies dan bo-aan die funksie "opstel" en druk Run (een keer).
  * Daarna: Deploy › New deployment › Web app › Execute as: Me › Who has access: Anyone.
@@ -139,7 +139,10 @@ function sync_(me, req) {
   const notas = rows_('Notas').filter(n => truthy_(n.aktief)).map(n => ({ id: n.id, om: str_(n.om), deur: n.deur, titel: n.titel, teks: n.teks, stem: n.stem, foto: n.foto, video: n.video, leer: n.leer, vir: String(n.vir || 'almal'), geldig: n.geldig || 'altyd', dag: dstr_(n.dag) }))
     .filter(n => (n.geldig !== 'vandag' || n.dag === today) && (isAdmin_(me) || n.deur === me.id || (n.vir !== 'jaco' && (boss || forMe(n.vir))))).slice(-100);
   const ids2 = {}; kennis.concat(notas).forEach(x => ids2[x.id] = 1);
-  return { ok: true, ek: pub_(me), vandag: today, winkel_vanaf: winkelVanaf, take, boodskappe: bs.slice(-300), antwoorde: ant, winkel, mense, kennis, notas,
+  // Die werker se eie week (Ma tot So) vir sy weekpaneel.
+  const [wma, wso] = weekRange_(today);
+  const week = boss ? [] : rows_('Take').map(fixTask_).filter(t => t.werker_id === me.id && t.datum >= wma && t.datum <= wso).map(weekItem_);
+  return { ok: true, ek: pub_(me), vandag: today, winkel_vanaf: winkelVanaf, week_van: wma, week_tot: wso, week, take, boodskappe: bs.slice(-300), antwoorde: ant, winkel, mense, kennis, notas,
     gesien: gesien.filter(g => ids2[g.item_id] && (boss || g.werker_id === me.id)) };
 }
 
@@ -222,15 +225,18 @@ function bordSync_(me, today) {
   const ids = {}; crew.forEach(w => ids[w.id] = 1);
   const take = rows_('Take').map(fixTask_).filter(t => ids[t.werker_id] && (t.datum === today || (!t.klaar && t.datum < today)))
     .map(t => ({ id: t.id, datum: t.datum, werker_id: t.werker_id, ikoon: t.ikoon, wat: t.wat, plek: t.plek, dringend: t.dringend, klaar: t.klaar }));
-  // Die week (Maandag tot Sondag) vir die weekbalk: net datum, werker en klaar.
+  const [ma, so] = weekRange_(today);
+  const week = rows_('Take').map(fixTask_).filter(t => ids[t.werker_id] && t.datum >= ma && t.datum <= so).map(weekItem_);
+  return { ok: true, ek: pub_(me), vandag: today, week_van: ma, week_tot: so, week, take, mense: crew.map(pub_), boodskappe: [], antwoorde: [], winkel: [], kennis: [], notas: [], gesien: [] };
+}
+// Maandag en Sondag van die week waarin 'today' val.
+function weekRange_(today) {
   const p = today.split('-').map(Number), d0 = new Date(p[0], p[1] - 1, p[2], 12);
   d0.setDate(d0.getDate() - ((d0.getDay() + 6) % 7));
   const ma = Utilities.formatDate(d0, TZ, 'yyyy-MM-dd'); d0.setDate(d0.getDate() + 6);
-  const so = Utilities.formatDate(d0, TZ, 'yyyy-MM-dd');
-  const week = rows_('Take').map(fixTask_).filter(t => ids[t.werker_id] && t.datum >= ma && t.datum <= so)
-    .map(t => ({ datum: t.datum, werker_id: t.werker_id, klaar: t.klaar }));
-  return { ok: true, ek: pub_(me), vandag: today, week_van: ma, week_tot: so, week, take, mense: crew.map(pub_), boodskappe: [], antwoorde: [], winkel: [], kennis: [], notas: [], gesien: [] };
+  return [ma, Utilities.formatDate(d0, TZ, 'yyyy-MM-dd')];
 }
+function weekItem_(t) { return { id: t.id, datum: t.datum, werker_id: t.werker_id, ikoon: t.ikoon, wat: t.wat, plek: t.plek, dringend: t.dringend, klaar: t.klaar }; }
 // Run EEN keer: maak die winkel-bord se aanmelding en wys die skakel om op die tablet oop te maak.
 function maakBord() {
   const sh = sheet_('Werkers');

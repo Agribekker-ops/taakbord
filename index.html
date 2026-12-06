@@ -189,6 +189,16 @@ audio{width:100%}
 .wday.today .col{outline:3px solid var(--ochre);outline-offset:2px}
 .wday small{display:block;color:var(--mute);font-size:14px}
 .wwk{font-size:14px;color:var(--mute);font-weight:700}
+.wday{cursor:pointer}.wday.sel .col{outline:3px solid var(--ink);outline-offset:2px}
+.wcard{cursor:pointer}
+.wback{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:var(--card);border:2px solid var(--line);border-radius:20px;padding:12px 16px;margin-bottom:16px}
+.wback button{min-height:64px;font-size:24px;padding:0 22px}
+.wback b{font-size:clamp(26px,4vw,40px);flex:1}
+.wrow{display:grid;grid-template-columns:110px 1fr;gap:12px;align-items:center;background:var(--card);border:2px solid var(--line);border-radius:16px;padding:10px 14px;margin-bottom:10px}
+.wrow.today{border-color:var(--ochre)}
+.wrow .dl{font-weight:700;font-size:22px}.wrow .dl small{display:block;color:var(--mute);font-size:15px}
+.mydash{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center;background:var(--card);border:2px solid var(--line);border-radius:20px;padding:12px 16px;margin-bottom:14px}
+.mydash .wday .col{height:56px}
 </style>
 </head>
 <body>
@@ -224,6 +234,7 @@ audio{width:100%}
 
 <section id="work" hidden>
   <div id="notices"></div>
+  <div id="mydash"></div>
   <button class="shopbar" id="shopbar"></button>
   <button class="shopbar" id="notesbar"></button>
   <div class="big3" id="bigs"></div>
@@ -295,6 +306,7 @@ const ymd=d=>d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());
 const parse=s=>{const[a,b,c]=String(s).slice(0,10).split('-').map(Number);return new Date(a,b-1,c)};
 const addD=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return ymd(d)};
 const DAYS=['So','Ma','Di','Wo','Do','Vr','Sa'],MON=['Jan','Feb','Mrt','Apr','Mei','Jun','Jul','Aug','Sep','Okt','Nov','Des'],MONL=['Januarie','Februarie','Maart','April','Mei','Junie','Julie','Augustus','September','Oktober','November','Desember'];
+const DAYL={af:DAYS,st:['Son','Mma','Lab','Rar','Ne','Hla','Moq'],en:['Sun','Mon','Tue','Wed','Thu','Fri','Sat']};
 const fmt=s=>{const d=parse(s);return DAYS[d.getDay()]+' '+d.getDate()+' '+MON[d.getMonth()]};
 const R=v=>'R'+Math.round(v).toLocaleString('en-ZA').replace(/,/g,' ');
 let TODAY=ymd(new Date());
@@ -400,7 +412,7 @@ function thread(m,admin){
    ${admin?`<div class="row">${m.soort==='vra'&&open?`<button class="btn ok" data-verdict="ja" data-m="${esc(m.id)}">✓ Ja</button><button class="btn" style="background:var(--red);border-color:var(--red);color:#fff" data-verdict="nee" data-m="${esc(m.id)}">✕ Nee</button>`:''}<button class="btn" data-reply="${esc(m.id)}">🎤 Antwoord</button>${m.soort!=='vra'?`<button class="btn" data-mtask="${esc(m.id)}">Maak 'n taak</button>`:''}${open&&m.soort!=='vra'?`<button class="btn" data-mdone="${esc(m.id)}">Afgehandel</button>`:''}</div>`:''}</div>`;
 }
 function renderWork(){
-  const T_=t(),boss=isBoss();if(!boss)who=me.id;
+  const T_=t(),boss=isBoss();if(!boss)who=me.id;renderMyDash();
   const kn=(D.kennis||[]).filter(k=>forMe(k.vir)).slice().reverse().slice(0,6);
   $('notices').innerHTML=kn.map(k=>{const s=seenBy(k,me.id);return `<div class="notice ${s?'seen':''}"><div class="nt">🔔 ${esc(T_.notice)} <span class="meta">${esc(k.om)}</span></div>${k.teks?`<div class="ntxt">${esc(k.teks)}</div>`:''}<div class="media">${mBtn(k.stem,'stem',T_.listen)}${mBtn(k.foto,'foto',T_.photo)}${mBtn(k.leer,'leer',T_.file)}</div>${s?`<div class="meta">✓ ${esc(T_.seen)} ${esc(s.om)}</div>`:`<button class="btn ok" data-seen="${esc(k.id)}" style="font-size:18px">✓ ${esc(T_.seenBtn)}</button>`}</div>`}).join('');
   const must=kn.filter(k=>!seenBy(k,me.id));
@@ -621,10 +633,29 @@ function weekPanel(){
   return `<div class="wweek"><div class="wwh"><span>Week · ${esc(fmt(D.week_van))} – ${esc(fmt(D.week_tot))}</span><span>${dn}/${tot} · ${pc}%</span></div>
     <div class="wbar"><i style="width:${pc}%"></i></div>
     <div class="wdays">${days.map(d=>{const m=wk.filter(x=>x.datum===d),k=m.filter(x=>x.klaar).length;
-      return `<div class="wday ${d===TODAY?'today':''}">${DAYS[parse(d).getDay()]}<div class="col"><i style="height:${m.length?k/m.length*100:0}%"></i></div><small>${m.length?k+'/'+m.length:'–'}</small></div>`}).join('')}</div></div>`;
+      return `<div class="wday ${d===TODAY?'today':''}" data-wday="${d}" role="button">${DAYL[lang][parse(d).getDay()]}<div class="col"><i style="height:${m.length?k/m.length*100:0}%"></i></div><small>${m.length?k+'/'+m.length:'–'}</small></div>`}).join('')}</div></div>`;
 }
 const wkLine=id=>{const m=(D.week||[]).filter(x=>x.werker_id===id);if(!m.length)return '';const k=m.filter(x=>x.klaar).length;return `<div class="wwk">Week ${k}/${m.length} · ${Math.round(k/m.length*100)}%</div>`};
+let wSel=null,wTimer=null;
+const tilesOf=m=>`<div class="wtiles">${m.map(x=>`<div class="wt ${x.klaar?'done':''} ${x.dringend&&!x.klaar?'urgent':''}"><span class="tile">${tileSvg(x.ikoon)}</span><span>${esc(x.wat)}</span></div>`).join('')}</div>`;
+const byOrder=(a,b)=>(a.klaar-b.klaar)||(b.dringend-a.dringend);
+function wallDay(d){
+  const T_=t(),m=(D.week||[]).filter(x=>x.datum===d),k=m.filter(x=>x.klaar).length;
+  $('wall').innerHTML=`<div class="wback"><button class="btn ok" data-wback="1">◀ ${esc(T_.today)}</button><b>${esc(DAYL[lang][parse(d).getDay()])} ${esc(fmt(d).split(' ').slice(1).join(' '))}</b>${donut(k,m.length,90,12)}</div>
+    <div class="wgrid">${crew().map(w=>{const mm=m.filter(x=>x.werker_id===w.id).sort(byOrder),dd=mm.filter(x=>x.klaar).length;if(!mm.length)return '';
+      return `<div class="wcard ${dd===mm.length?'alldone':''}" data-wworker="${esc(w.id)}" role="button"><div class="whead">${dot(w,56)}<b>${esc(w.naam)}</b>${donut(dd,mm.length,64,8)}</div>${tilesOf(mm)}</div>`}).join('')}</div>
+    ${m.length?'':`<div class="wparty" style="color:var(--mute)">${esc(T_.none)}</div>`}`;
+}
+function wallWorker(id){
+  const T_=t(),w=wk(id),m=(D.week||[]).filter(x=>x.werker_id===id),k=m.filter(x=>x.klaar).length;
+  const days=[...Array(7)].map((_,i)=>addD(D.week_van,i));
+  $('wall').innerHTML=`<div class="wback"><button class="btn ok" data-wback="1">◀ ${esc(T_.today)}</button>${dot(w,64)}<b>${esc(w.naam)}</b><span class="wbig" style="font-size:28px">${k}/${m.length}</span>${donut(k,m.length,90,12)}</div>
+    ${days.map(d=>{const mm=m.filter(x=>x.datum===d).sort(byOrder),dd=mm.filter(x=>x.klaar).length;
+      return `<div class="wrow ${d===TODAY?'today':''}" data-wday="${d}" role="button"><div class="dl">${esc(DAYL[lang][parse(d).getDay()])}<small>${parse(d).getDate()} ${MON[parse(d).getMonth()]}</small><small>${mm.length?dd+'/'+mm.length:'–'}</small></div>${mm.length?tilesOf(mm):'<span class="note">–</span>'}</div>`}).join('')}`;
+}
 function renderWall(){
+  if(wSel&&wSel.day&&D.week_van)return wallDay(wSel.day);
+  if(wSel&&wSel.w&&D.week_van)return wallWorker(wSel.w);
   const T_=t(),tasks=D.take.filter(x=>x.datum===TODAY||(!x.klaar&&x.datum<TODAY));
   const done=tasks.filter(x=>x.klaar).length,urgent=tasks.filter(x=>x.dringend&&!x.klaar).length,open=tasks.length-done;
   const cats={};tasks.forEach(x=>{cats[x.ikoon]=(cats[x.ikoon]||0)+1});
@@ -638,11 +669,28 @@ function renderWall(){
     <div class="wcats">${Object.keys(cats).sort((a,b)=>cats[b]-cats[a]).map(k=>`<span class="wcat"><span class="tile">${tileSvg(k)}</span>${cats[k]}</span>`).join('')}</div></div></div>
     ${weekPanel()}
     ${tasks.length&&!open?`<div class="wparty">★ ★ ★ ${esc(T_.done)} ★ ★ ★</div>`:''}
-    <div class="wgrid">${cards.map(({w,m,d})=>`<div class="wcard ${d===m.length?'alldone':''}"><div class="whead">${dot(w,56)}<b>${esc(w.naam)}${wkLine(w.id)}</b>${donut(d,m.length,64,8)}</div>
+    <div class="wgrid">${cards.map(({w,m,d})=>`<div class="wcard ${d===m.length?'alldone':''}" data-wworker="${esc(w.id)}" role="button"><div class="whead">${dot(w,56)}<b>${esc(w.naam)}${wkLine(w.id)}</b>${donut(d,m.length,64,8)}</div>
       <div class="wtiles">${m.map(x=>`<div class="wt ${x.klaar?'done':''} ${x.dringend&&!x.klaar?'urgent':''}"><span class="tile">${tileSvg(x.ikoon)}</span><span>${esc(x.wat)}</span></div>`).join('')}</div></div>`).join('')}</div>
     ${tasks.length?'':`<div class="wparty" style="color:var(--mute)">${esc(T_.none)}</div>`}
     <div class="wfoot"><span>↻ ${hm}</span><span>${navigator.onLine?'':'Geen sein nie'}</span></div>`;
 }
+
+document.addEventListener('click',e=>{
+  if(view!=='bord')return;
+  const b=e.target.closest('[data-wback],[data-wday],[data-wworker]');if(!b)return;const B=b.dataset;
+  wSel=B.wback?null:B.wday?{day:B.wday}:{w:B.wworker};
+  clearTimeout(wTimer);if(wSel)wTimer=setTimeout(()=>{wSel=null;if(view==='bord')renderWall()},120000);
+  renderWall();window.scrollTo({top:0});
+});
+
+/* ---------- Werker se eie weekpaneel bo-aan sy app ---------- */
+function renderMyDash(){
+  const el=$('mydash');if(isBoss()||!D.week_van||!(D.week||[]).length){el.innerHTML='';return}
+  const m=D.week,k=m.filter(x=>x.klaar).length,days=[...Array(7)].map((_,i)=>addD(D.week_van,i));
+  el.innerHTML=`<div class="mydash">${donut(k,m.length,110,14)}<div class="wdays">${days.map(d=>{const mm=m.filter(x=>x.datum===d),dd=mm.filter(x=>x.klaar).length;
+    return `<div class="wday ${d===TODAY?'today':''} ${d===day?'sel':''}" data-myday="${d}" role="button">${esc(DAYL[lang][parse(d).getDay()])}<div class="col"><i style="height:${mm.length?dd/mm.length*100:0}%"></i></div><small>${mm.length?dd+'/'+mm.length:'–'}</small></div>`}).join('')}</div></div>`;
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-myday]');if(!b||view!=='work')return;day=b.dataset.myday;render();sync()});
 
 /* ---------- Dagbord: tik 'n taak, tik dan 'n werker om dit te skuif ---------- */
 let pSel=null;

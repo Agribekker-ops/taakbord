@@ -122,6 +122,9 @@ wk.__x.opstel(); assert.strictEqual(rows(wkSS, 'Produkte').length, 66); assert.s
   assert(!tb.call('mense').mense.some(w => w.id === 'bord'), 'bord nie op aanmeldskerm nie');
   assert(tb.call('skuif', { sleutel: jacoKey, id: t1.id, datum: '2099-01-01' }).ok);
   assert(!tb.call('sinkroniseer', { sleutel: bk.sleutel }).take.some(x => x.id === t1.id), 'ander dag nie op bord nie');
+  const hw = tb.call('sinkroniseer', { sleutel: happyKey });
+  assert(hw.week_van && Array.isArray(hw.week) && hw.week.every(w => w.werker_id === 'happy'), 'werker se eie week');
+  assert(bs.week.every(w => 'ikoon' in w && 'wat' in w), 'bord se week het ikone');
   console.log('Dagbord en winkel-bord: reg');
 }
 console.log('doGet', wk.__x.doGet ? '' : '');
