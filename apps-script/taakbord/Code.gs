@@ -245,7 +245,7 @@ function maakBord() {
     sh.appendRow(['bord', 'Winkel-bord', '#5d6656', 'bord', "'" + randPin_(), false, token_(), true]);
     w = rows_('Werkers').find(x => x.rol === 'bord');
   }
-  Logger.log('Maak hierdie skakel op die winkel-tablet oop:\nhttps://agribekker-ops.github.io/taakbord/?k=' + w.sleutel);
+  Logger.log('Maak hierdie skakel op die winkel-tablet oop:\nhttps://agribekker-ops.github.io/bord/?k=' + w.sleutel);
 }
 
 function delTask_(me, req) {
