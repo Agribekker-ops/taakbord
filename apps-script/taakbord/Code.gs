@@ -1,5 +1,5 @@
 /**
- * Agri Bekker Taakbord – die brug tussen die app en hierdie Google Sheet.
+ * Agri Bekker Taakbord (v6) – die brug tussen die app en hierdie Google Sheet.
  * Plak hierdie hele lêer in Extensions › Apps Script (vervang alles wat daar staan).
  * Kies dan bo-aan die funksie "opstel" en druk Run (een keer).
  * Daarna: Deploy › New deployment › Web app › Execute as: Me › Who has access: Anyone.
@@ -35,11 +35,11 @@ function opstel() {
   folder_();
   const w = ss.getSheetByName('Werkers');
   if (w.getLastRow() === 1) {
-    w.appendRow(['jaco', 'Jaco', '#5d6656', 'admin', "'1234", true, token_(), true]);
-    w.appendRow(['heidi', 'Heidi', '#2f6b3a', 'bestuur', "'1111", true, token_(), true]);
-    w.appendRow(['happy', 'Happy', '#b5651d', 'werker', "'2222", false, token_(), true]);
+    w.appendRow(['jaco', 'Jaco', '#5d6656', 'admin', "'" + randPin_(), true, token_(), true]);
+    w.appendRow(['heidi', 'Heidi', '#2f6b3a', 'bestuur', "'" + randPin_(), true, token_(), true]);
+    w.appendRow(['happy', 'Happy', '#b5651d', 'werker', "'" + randPin_(), false, token_(), true]);
   }
-  SpreadsheetApp.getUi && Logger.log('Klaar. Verander nou die PINs in die Werkers-tab of in die app se Admin.');
+  SpreadsheetApp.getUi && Logger.log('Klaar. Die eerste mense het lukrake PINs gekry: kyk in die Werkers-tab en verander hulle in die app se Admin.');
 }
 
 /* ---------- Web-app ingang ---------- */
@@ -87,7 +87,15 @@ function signIn_(req) {
   const ws = rows_('Werkers').filter(w => truthy_(w.aktief));
   let w = null;
   if (req.qr) w = ws.find(x => String(x.sleutel) === String(req.qr));
-  else w = ws.find(x => x.id === req.id && String(x.pin) === String(req.pin));
+  else {
+    // Na 5 verkeerde PINs is daardie persoon 15 minute gesluit, sodat niemand PINs kan raai nie.
+    const cache = CacheService.getScriptCache(), k = 'pinfout-' + String(req.id || '');
+    const fout = Number(cache.get(k) || 0);
+    if (fout >= 5) return { ok: false, fout: 'gesluit' };
+    w = ws.find(x => x.id === req.id && String(x.pin) === String(req.pin));
+    if (!w) { cache.put(k, String(fout + 1), 900); return { ok: false, fout: 'verkeerd' }; }
+    cache.remove(k);
+  }
   if (!w) return { ok: false, fout: 'verkeerd' };
   return { ok: true, sleutel: w.sleutel, ek: pub_(w) };
 }
@@ -246,6 +254,68 @@ function archive_(me, req) {
   return { ok: true };
 }
 
+/* ---------- Take wat Claude in die invoer-gids sit ---------- */
+// Claude skryf take as 'n .json-lêer in die Drive-gids "Taakbord invoer".
+// invoer() loop elke 15 minute, sit die take in die Take-tab en merk die lêer KLAAR (of FOUT).
+// Run skakelInvoerAan() EEN keer om die 15-minute-tydhouer aan te skakel.
+const INVOER_GIDS = '1IcoswPMP-7Ojpp2rg2STHWStkSxDiDkf';
+const IKONE = ['skape','lammers','beeste','water','draad','hek','trekker','spuit','plant','voer','soutlek','skoonmaak','herstel','dorp','windpomp','skeer','dip','roofdier','dood','vuur','ander'];
+
+function skakelInvoerAan() {
+  ScriptApp.getProjectTriggers().forEach(t => { if (t.getHandlerFunction() === 'invoer') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('invoer').timeBased().everyMinutes(15).create();
+  invoer();
+  Logger.log('Klaar. Die invoer loop nou elke 15 minute.');
+}
+
+function invoer() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return;
+  try {
+    const files = DriveApp.getFolderById(INVOER_GIDS).getFiles();
+    while (files.hasNext()) {
+      const f = files.next(), naam = f.getName();
+      if (/^(KLAAR|FOUT) /.test(naam) || f.isTrashed()) continue;
+      try {
+        const n = invoerLeer_(JSON.parse(f.getBlob().getDataAsString('UTF-8')));
+        f.setName('KLAAR ' + naam);
+        f.setDescription(n + ' take bygevoeg op ' + now_());
+      } catch (err) {
+        f.setName('FOUT ' + naam);
+        f.setDescription(String(err && err.message || err));
+      }
+    }
+  } finally { lock.releaseLock(); }
+}
+
+function invoerLeer_(data) {
+  const lys = Array.isArray(data) ? data : (data.take || []);
+  const ws = rows_('Werkers').filter(w => truthy_(w.aktief));
+  const span = ws.filter(w => w.rol !== 'admin');
+  const vind = v => { const k = String(v || '').trim().toLowerCase(); return ws.find(w => String(w.id).toLowerCase() === k || String(w.naam).toLowerCase() === k); };
+  const sh = sheet_('Take');
+  const bestaan = {};
+  rows_('Take').forEach(t => bestaan[dstr_(t.datum) + '|' + t.werker_id + '|' + String(t.wat).trim().toLowerCase()] = 1);
+  const out = [], stamp = Date.now();
+  lys.forEach(t => {
+    const datum = String(t.datum || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(datum)) throw new Error('Verkeerde datum: ' + t.datum);
+    const wat = String(t.wat || '').trim();
+    if (!wat) return;
+    const wie = String(t.werker || 'almal').trim().toLowerCase() === 'almal' ? span : [vind(t.werker)];
+    if (!wie[0]) throw new Error('Onbekende werker: ' + t.werker);
+    const ikoon = IKONE.indexOf(t.ikoon) >= 0 ? t.ikoon : 'ander';
+    wie.forEach(w => {
+      const k = datum + '|' + w.id + '|' + wat.toLowerCase();
+      if (bestaan[k]) return;
+      bestaan[k] = 1;
+      out.push(['t' + stamp + out.length, "'" + datum, w.id, ikoon, wat, t.plek || '', !!t.dringend, false, '', '', '', '', '', 'claude', now_()]);
+    });
+  });
+  if (out.length) sh.getRange(sh.getLastRow() + 1, 1, out.length, out[0].length).setValues(out);
+  return out.length;
+}
+
 /* ---------- Media in jou Drive ---------- */
 // Nuwe lêer (data:...) word gestoor; 'n bestaande Drive-id (bv. van 'n probleem na 'n taak) word net hergebruik.
 function up_(v, name) { if (!v) return ''; return String(v).indexOf('data:') === 0 ? save_(v, name) : String(v); }
@@ -263,6 +333,11 @@ function save_(dataUrl, name) {
 function media_(id, me) {
   if (!id) return { ok: false };
   const f = DriveApp.getFileById(id);
+  // Gee net lêers uit die Taakbord media-gids terug, nooit enige ander lêer in jou Drive nie.
+  const want = folder_().getId(), ps = f.getParents();
+  let inside = false;
+  while (ps.hasNext()) if (ps.next().getId() === want) { inside = true; break; }
+  if (!inside) return { ok: false, fout: 'nie_toegelaat' };
   const b = f.getBlob();
   return { ok: true, data: 'data:' + b.getContentType() + ';base64,' + Utilities.base64Encode(b.getBytes()) };
 }

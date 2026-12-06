@@ -9,7 +9,7 @@ const tb = load(__dirname + '/../taakbord/Code.gs', tbSS, book);
 tb.__x.opstel ? tb.__x.opstel() : vmrun();
 const wk = load(__dirname + '/../winkel/Code.gs', wkSS, book);
 wk.__x.opstel();
-{ const P = { jaco: '1001', lizelle: '1002', kate: '1003', heidi: '1004', christian: '1005', martha: '1006' }; const sh = wkSS.getSheetByName('Kassiere'); for (let r = 2; r <= sh.getLastRow(); r++) sh.set(r, 4, "'" + P[sh.d[r - 1][0]]); }
+{ const P = { jaco: '9001', lizelle: '9002', kate: '9003', heidi: '9004', christian: '9005', martha: '9006' }; const sh = wkSS.getSheetByName('Kassiere'); for (let r = 2; r <= sh.getLastRow(); r++) sh.set(r, 4, "'" + P[sh.d[r - 1][0]]); }
 const rows = (ss, n) => { const d = ss.getSheetByName(n).getDataRange().getValues(); const h = d.shift(); return d.map(r => Object.fromEntries(h.map((k, i) => [k, r[i]]))); };
 console.log('Taakbord werkers:', rows(tbSS, 'Werkers').map(w => w.id).join(', '));
 console.log('Rekeninge:', rows(wkSS, 'Rekeninge').map(r => r.id + (r.taakbord_id ? '→' + r.taakbord_id : '')).join(', '));
@@ -19,8 +19,8 @@ assert(tbSS.getSheetByName('WinkelAfsluit'));
 // Kassier aanmeld
 const ks = wk.call('kassiere'); assert(ks.ok && ks.kassiere.length === 6);
 assert(!wk.call('teken_in', { id: 'christian', pin: '0000' }).ok);
-const chris = wk.call('teken_in', { id: 'christian', pin: '1005' }); assert(chris.ok, 'christian in');
-const kate = wk.call('teken_in', { id: 'kate', pin: '1003' }); assert(kate.ok && kate.ek.bo);
+const chris = wk.call('teken_in', { id: 'christian', pin: '9005' }); assert(chris.ok, 'christian in');
+const kate = wk.call('teken_in', { id: 'kate', pin: '9003' }); assert(kate.ok && kate.ek.bo);
 const C = (a, b) => wk.call(a, Object.assign({ sleutel: chris.sleutel }, b));
 const K = (a, b) => wk.call(a, Object.assign({ sleutel: kate.sleutel }, b));
 let s = C('sinkroniseer'); assert(s.ok && s.produkte.length === 65, 'produkte ' + s.produkte.length);
@@ -39,10 +39,10 @@ console.log('Taakbord Winkel-reël:', tw[0].items);
 const suiker = rows(wkSS, 'Produkte').find(p => p.id === 'suiker-1kg'); assert(suiker.voorraad === 4, 'voorraad 6-2=' + suiker.voorraad);
 // Regstelling: Christian mag nie goedkeur nie; Heidi wel
 const line = rows(wkSS, 'Verkope').find(l => l.verkoop_id === 'v2' && l.produk_id === 'meel-25-kg');
-assert.strictEqual(C('regstel', { deur_id: 'christian', pin: '1005', lyn_id: line.lyn_id, aantal: 1, rede: 'x' }).fout, 'pin');
-assert.strictEqual(C('regstel', { deur_id: 'heidi', pin: '1004', lyn_id: line.lyn_id, aantal: 1, rede: '' }).fout, 'rede');
-assert(C('regstel', { deur_id: 'heidi', pin: '1004', lyn_id: line.lyn_id, aantal: 1, rede: 'Verkeerde persoon' }).ok);
-assert.strictEqual(C('regstel', { deur_id: 'heidi', pin: '1004', lyn_id: line.lyn_id, aantal: 1, rede: 'weer' }).fout, 'reeds_reggestel');
+assert.strictEqual(C('regstel', { deur_id: 'christian', pin: '9005', lyn_id: line.lyn_id, aantal: 1, rede: 'x' }).fout, 'pin');
+assert.strictEqual(C('regstel', { deur_id: 'heidi', pin: '9004', lyn_id: line.lyn_id, aantal: 1, rede: '' }).fout, 'rede');
+assert(C('regstel', { deur_id: 'heidi', pin: '9004', lyn_id: line.lyn_id, aantal: 1, rede: 'Verkeerde persoon' }).ok);
+assert.strictEqual(C('regstel', { deur_id: 'heidi', pin: '9004', lyn_id: line.lyn_id, aantal: 1, rede: 'weer' }).fout, 'reeds_reggestel');
 assert(rows(tbSS, 'Winkel').slice(-1)[0].bedrag === -90);
 // Back office slegs vir bo
 assert.strictEqual(C('bo_data', {}).fout, 'nie_toegelaat');
@@ -83,7 +83,7 @@ const ja = tb.call('sinkroniseer', { sleutel: jacoKey }); assert(ja.ok && ja.win
 assert(tb.call('take_by', { sleutel: jacoKey, take: [{ datum: today, werker_id: 'happy', ikoon: 'water', wat: 'Toets' }] }).ok);
 assert(tb.call('sinkroniseer', { sleutel: happyKey }).take.length === 1);
 // Kassier, rekening, instellings, produk, foto
-assert(K('kassier', { kassier: { id: 'christian', pin: '1007' } }).ok); assert(wk.call('teken_in', { id: 'christian', pin: '1007' }).ok);
+assert(K('kassier', { kassier: { id: 'christian', pin: '9007' } }).ok); assert(wk.call('teken_in', { id: 'christian', pin: '9007' }).ok);
 assert(K('kassier', { kassier: { id: 'kate', bo: false } }).ok && K('bo_data', {}).ok, 'kan nie eie back office afhaal nie');
 const na = K('rekening', { rekening: { naam: 'Sipho', soort: 'werker', taakbord: true } }); assert(na.ok && na.taakbord_id);
 assert(rows(tbSS, 'Werkers').some(w => w.naam === 'Sipho'));

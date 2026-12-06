@@ -21,6 +21,8 @@ Die winkel-script maak die taakbord se Sheet oop met `SpreadsheetApp.openById`. 
 - **Rekeningverkoop en regstelling:** die winkel skryf 'n reël (datum, werker_id, bedrag, items) in die taakbord se **Winkel**-tab. `werker_id` kom uit die winkel se Rekeninge-tab (`taakbord_id`).
 - **Afsluiting:** die winkel skryf (werker_id of `almal`, tot_datum) in die taakbord se **WinkelAfsluit**-tab. Die taakbord wys dan "Winkel sedert [datum]".
 - **Voorskot:** 'n werker vra op die taakbord (`Boodskappe`, soort `vra`, tipe "Geld / voorskot"). Jaco sê Ja en kan die bedrag verander; dit word in die kolom `goedgekeur` gestoor. Elke 5 minute (trigger `voorskotteInvoer`) en by elke tablet-sinkronisering lees die winkel dit in. Die voorskot gaan dan op die werker se rekening en wag op die tablet onder "Voorskotte om uit te betaal".
+- **Take van Claude (invoer):** Claude skryf take as `take-*.json` in die Drive-gids "Taakbord invoer" (`1IcoswPMP-7Ojpp2rg2STHWStkSxDiDkf`). Die taakbord-script se trigger `invoer` (elke 15 min; aangeskakel met `skakelInvoerAan`) sit dit in die Take-tab en hernoem die lêer na `KLAAR …` of `FOUT …` (rede in die beskrywing). Formaat: `{"take":[{"datum":"JJJJ-MM-DD","werker":"id, naam of almal","ikoon":"draad","wat":"…","plek":"…","dringend":false}]}`.
+- **Veiligheid in die taakbord-script:** 5 verkeerde PINs sluit daardie persoon 15 minute uit; `media` gee net lêers uit die gids "Taakbord media".
 - **Peter Pan Kontant Kitty:** dit leef net in die winkel (Kitty-tab). Saldo = ingesit − uitgawes + kleingeld terug − voorskotte uitbetaal.
 
 ## Veranderinge uitrol

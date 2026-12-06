@@ -476,7 +476,7 @@ document.addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b||b.dataset.media)return;const B=b.dataset;
   if(B.pick){pickId=B.pick;pin='';$('pinbox').hidden=false;$('pin-who').textContent=B.name+': PIN';$('pin-dots').textContent='○○○○';$('pin-msg').textContent='';return}
   if(B.k){if(B.k==='⌫')pin=pin.slice(0,-1);else if(pin.length<4)pin+=B.k;$('pin-dots').textContent='●'.repeat(pin.length)+'○'.repeat(4-pin.length);
-    if(pin.length===4){const p=pin;pin='';try{const j=await api('teken_in',{id:pickId,pin:p});if(j.ok){key=j.sleutel;ls.set('tb-k',key);me=j.ek;view=isAdmin()?'admin':'work';who=isBoss()?'all':me.id;$('pinbox').hidden=true;await sync()}else{$('pin-msg').textContent='✕';$('pin-dots').textContent='○○○○'}}catch(x){$('pin-msg').textContent='Geen sein nie.'}}return}
+    if(pin.length===4){const p=pin;pin='';try{const j=await api('teken_in',{id:pickId,pin:p});if(j.ok){key=j.sleutel;ls.set('tb-k',key);me=j.ek;view=isAdmin()?'admin':'work';who=isBoss()?'all':me.id;$('pinbox').hidden=true;await sync()}else{$('pin-msg').textContent=j.fout==='gesluit'?'🔒 15 min':'✕';$('pin-dots').textContent='○○○○'}}catch(x){$('pin-msg').textContent='Geen sein nie.'}}return}
   if(B.w){who=B.w;render();return}
   if(B.done){const x=D.take.find(t=>t.id===B.done);x.klaar=!x.klaar;render();send('klaar',{id:x.id,klaar:x.klaar},'',x.klaar);return}
   if(B.tphoto){camFor=d=>send('klaar',{id:B.tphoto,klaar:true,foto:d},'Foto gestoor.',true);$('cam').click();return}
