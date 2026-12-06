@@ -57,7 +57,7 @@ function makeGlobals(active, book) {
 }
 function load(file, active, book) {
   const ctx = makeGlobals(active, book); vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync(file, 'utf8') + '\n;this.__x={doPost,opstel:typeof opstel!=="undefined"?opstel:null,voorskotteInvoer:typeof voorskotteInvoer!=="undefined"?voorskotteInvoer:null};', ctx);
+  vm.runInContext(fs.readFileSync(file, 'utf8') + '\n;this.__x={doPost,opstel:typeof opstel!=="undefined"?opstel:null,voorskotteInvoer:typeof voorskotteInvoer!=="undefined"?voorskotteInvoer:null,maakBord:typeof maakBord!=="undefined"?maakBord:null};', ctx);
   ctx.call = (action, body) => JSON.parse(ctx.__x.doPost({ postData: { contents: JSON.stringify(Object.assign({ action }, body || {})) } }).s);
   return ctx;
 }

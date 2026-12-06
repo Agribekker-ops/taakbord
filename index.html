@@ -142,6 +142,43 @@ audio{width:100%}
 .qrcard svg,.qrcard img{width:240px;height:240px}
 .offline{background:var(--ochre);color:#111;border-radius:10px;padding:8px 12px;font-weight:700}
 @media print{body *{visibility:hidden}.qrcard,.qrcard *{visibility:visible}.qrcard{position:absolute;inset:0 auto auto 0;border:0}}
+
+/* ---------- Winkel-bord (net kyk) en Dagbord (skuif) ---------- */
+.wtop{display:grid;grid-template-columns:auto 1fr;gap:20px;align-items:center;background:var(--card);border:2px solid var(--line);border-radius:20px;padding:16px 20px;margin-bottom:16px}
+.wbig{font-size:clamp(34px,6vw,64px);font-weight:700;line-height:1}
+.wstats{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;margin-top:10px}
+.wstat{display:flex;align-items:center;gap:8px;font-size:clamp(22px,3vw,34px);font-weight:700}
+.wstat i{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-style:normal;color:#fff;font-size:26px}
+.wcats{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.wcat{display:flex;align-items:center;gap:6px;background:var(--bg);border-radius:12px;padding:4px 10px 4px 4px;font-weight:700;font-size:20px}
+.wcat .tile{width:40px;height:40px;border-radius:10px}
+.wgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.wcard{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:14px}
+.wcard.alldone{border-color:var(--green);background:var(--greenbg)}
+.whead{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.whead b{font-size:26px;flex:1}
+.wtiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:10px}
+.wt{display:grid;justify-items:center;gap:4px;text-align:center;font-size:13px;line-height:1.2}
+.tile{width:84px;height:84px;border-radius:16px;background:var(--ochre);display:grid;place-items:center;position:relative}
+.tile svg{width:70%;height:70%}
+.wt.done .tile{background:var(--green)}
+.wt.urgent .tile{background:var(--red);animation:pulse 1.6s infinite}
+.wt.done .tile::after{content:"✓";position:absolute;right:-6px;top:-6px;width:30px;height:30px;border-radius:50%;background:#fff;color:var(--green);font-weight:900;font-size:22px;display:grid;place-items:center;border:3px solid var(--green)}
+.wt span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:96px}
+.wfoot{display:flex;justify-content:space-between;color:var(--mute);margin-top:14px;font-size:15px}
+.wparty{font-size:clamp(28px,5vw,48px);font-weight:700;text-align:center;padding:20px;color:var(--green)}
+.pbar{position:sticky;top:0;z-index:3;background:var(--ochre);color:#111;border-radius:14px;padding:10px 14px;margin-bottom:12px;font-weight:700;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.pw{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:10px;margin-bottom:12px}
+.pw.target{border-color:var(--ochre);border-style:dashed}
+.ph{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;padding:4px;cursor:pointer;font-weight:700;font-size:20px;text-align:left}
+.ph .n{margin-left:auto;font-size:16px;color:var(--mute)}
+.ph .go{margin-left:auto;background:var(--ochre);color:#111;border-radius:10px;padding:6px 12px;font-size:16px}
+.pt{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding:8px 2px}
+.pt.sel{background:light-dark(#fdf3dc,#3a3220);border-radius:10px}
+.pt.done{opacity:.6}
+.pt .tile{width:48px;height:48px;border-radius:10px;flex:0 0 auto}
+.pt .grow{flex:1;cursor:pointer}
+.pt .btn{min-height:44px;padding:0 12px}
 </style>
 </head>
 <body>
@@ -156,6 +193,7 @@ audio{width:100%}
   </div>
   <div class="row">
     <button class="btn" id="v-work" hidden>Werkers</button>
+    <button class="btn" id="v-plan" hidden>Dagbord</button>
     <button class="btn" id="v-admin" hidden>Admin</button>
     <button class="btn" id="lang">Sesotho</button>
     <button class="btn" id="out" hidden>Teken uit</button>
@@ -183,6 +221,10 @@ audio{width:100%}
   <div class="board" id="board"></div>
   <div id="mine" style="margin-top:22px"></div>
 </section>
+
+<section id="bord" hidden><div id="wall"></div></section>
+
+<section id="skuif" hidden><div id="plan"></div></section>
 
 <section id="admin" hidden>
   <div class="tabs" id="tabs"></div>
@@ -250,10 +292,10 @@ let key=ls.get('tb-k',''),me=null,D={take:[],boodskappe:[],antwoorde:[],winkel:[
 let day=TODAY,who='all',view='work',tab='maand',iconSel='skape',month=TODAY.slice(0,7);
 let pin='',pickId=null,draft=null,rec=null,recT=null,att={foto:'',video:'',stem:''},mediaCache={},queue=ls.get('tb-q',[]);
 const wk=id=>D.mense.find(w=>w.id===id)||{naam:'?',kleur:'#888'};
-const crew=()=>D.mense.filter(w=>w.rol!=='admin'&&w.aktief!==false);
+const crew=()=>D.mense.filter(w=>w.rol!=='admin'&&w.rol!=='bord'&&w.aktief!==false);
 const ini=n=>esc((n||'?').trim().charAt(0).toUpperCase());
 const dot=(w,s)=>`<span style="width:${s}px;height:${s}px;border-radius:50%;display:inline-grid;place-items:center;color:#fff;font-weight:700;background:${esc(w.kleur)};flex:0 0 auto;font-size:${Math.round(s*.4)}px">${ini(w.naam)}</span>`;
-const isAdmin=()=>me&&me.rol==='admin',isBoss=()=>me&&me.rol!=='werker',seesProbs=()=>me&&(isAdmin()||me.sien_probleme);
+const isAdmin=()=>me&&me.rol==='admin',isBoss=()=>me&&(me.rol==='admin'||me.rol==='bestuur'),seesProbs=()=>me&&(isAdmin()||me.sien_probleme);
 const status=s=>{$('status').textContent=s||''};
 const t=()=>T[lang];
 const icName=k=>lang==='af'?(ICONS[k]||ICONS.ander)[0]:(ICL[lang][k]||ICL[lang].ander);
@@ -310,14 +352,17 @@ function seenRow(it){return `<div class="seenlist">${recips(it.vir).map(w=>{cons
 /* ---------- Skerms ---------- */
 function render(){
   const T_=t();
-  $('lang').textContent=LN[L[(L.indexOf(lang)+1)%3]];$('out').hidden=!me;$('v-work').hidden=!isBoss();$('v-admin').hidden=!isBoss();
+  if(me&&me.rol==='bord')view='bord';else if(view==='bord')view='work';
+  $('lang').textContent=LN[L[(L.indexOf(lang)+1)%3]];$('out').hidden=!me;$('v-work').hidden=!isBoss();$('v-admin').hidden=!isBoss();$('v-plan').hidden=!isBoss();
+  $('bord').hidden=!me||view!=='bord';$('skuif').hidden=!me||view!=='skuif';$('v-plan').classList.toggle('on',view==='skuif');
+  document.querySelector('h1').hidden=view==='bord';wake(view==='bord');
   $('v-admin').textContent=isAdmin()?'Admin':'Bestuur';
   $('login').hidden=!!me;$('work').hidden=!me||view!=='work';$('admin').hidden=!me||view!=='admin';
-  $('daynav').hidden=!me||view==='admin';
+  $('daynav').hidden=!me||view==='admin'||view==='bord';
   $('v-work').classList.toggle('on',view==='work');$('v-admin').classList.toggle('on',view==='admin');
   if(!me){renderLogin();return}
   $('date').textContent=fmt(day);$('today').textContent=T_.today;$('v-work').textContent=T_.work;
-  if(view==='work')renderWork();else renderAdmin();
+  if(view==='bord')renderWall();else if(view==='skuif')renderPlan();else if(view==='work')renderWork();else renderAdmin();
 }
 async function renderLogin(){
   if(!API){$('l-faces').innerHTML='<p class="note">Die app is nog nie aan die Sheet gekoppel nie (config.js).</p>';return}
@@ -542,19 +587,75 @@ document.addEventListener('submit',async e=>{
   status('Stoor…');await send('take_by',{take:list,media},list.length+' taak/take bygevoeg.',true);
 });
 $('prev').onclick=()=>{day=addD(day,-1);render();sync()};$('next').onclick=()=>{day=addD(day,1);render();sync()};$('today').onclick=()=>{day=TODAY;render();sync()};
-$('v-work').onclick=()=>{view='work';render()};$('v-admin').onclick=()=>{view='admin';render()};
+$('v-work').onclick=()=>{view='work';render()};$('v-plan').onclick=()=>{view='skuif';pSel=null;render()};$('v-admin').onclick=()=>{view='admin';render()};
 $('lang').onclick=()=>{lang=L[(L.indexOf(lang)+1)%3];ls.set('tb-lang',lang);render()};
 $('out').onclick=()=>{$('gate').hidden=true;status('');key='';ls.set('tb-k','');me=null;$('l-faces').dataset.done='';render()};
 window.addEventListener('online',()=>{showOffline();flush().then(sync)});window.addEventListener('offline',showOffline);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){flush().then(sync)}});
 setInterval(()=>{if(!document.hidden){flush().then(sync)}},60000);
 
+
+/* ---------- Winkel-bord: net kyk, groot ikone, werk elke minuut self by ---------- */
+let wlock=null;
+async function wake(on){try{if(on&&!wlock&&navigator.wakeLock){wlock=await navigator.wakeLock.request('screen');wlock.addEventListener('release',()=>{wlock=null})}else if(!on&&wlock){wlock.release();wlock=null}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&view==='bord')wake(true)});
+const tileSvg=k=>`<svg viewBox="0 0 64 64" aria-hidden="true">${(ICONS[k]||ICONS.ander)[2]}</svg>`;
+function donut(done,total,size,stroke){
+  const r=(size-stroke)/2,c=2*Math.PI*r,f=total?done/total:0;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true"><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="var(--line)" stroke-width="${stroke}"/><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="var(--green)" stroke-width="${stroke}" stroke-linecap="round" stroke-dasharray="${(c*f).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${size/2} ${size/2})"/><text x="50%" y="50%" text-anchor="middle" dominant-baseline="central" fill="currentColor" font-weight="700" font-size="${Math.round(size*(size<80?.22:.26))}">${Math.round(f*100)}%</text></svg>`;
+}
+function renderWall(){
+  const T_=t(),tasks=D.take.filter(x=>x.datum===TODAY||(!x.klaar&&x.datum<TODAY));
+  const done=tasks.filter(x=>x.klaar).length,urgent=tasks.filter(x=>x.dringend&&!x.klaar).length,open=tasks.length-done;
+  const cats={};tasks.forEach(x=>{cats[x.ikoon]=(cats[x.ikoon]||0)+1});
+  const now=new Date(),hm=pad2(now.getHours())+':'+pad2(now.getMinutes());
+  const order=x=>x.klaar?2:x.dringend?0:1;
+  const cards=crew().map(w=>{const m=tasks.filter(x=>x.werker_id===w.id).sort((a,b)=>order(a)-order(b)),d=m.filter(x=>x.klaar).length;
+    return {w,m,d};}).filter(c=>c.m.length).sort((a,b)=>(a.d/a.m.length)-(b.d/b.m.length));
+  $('wall').innerHTML=`<div class="wtop">${donut(done,tasks.length,170,22)}<div>
+    <div class="wbig">${esc(fmt(TODAY))} · ${hm}</div>
+    <div class="wstats"><span class="wstat"><i style="background:var(--green)">✓</i>${done}</span><span class="wstat"><i style="background:var(--ochre)">○</i>${open}</span>${urgent?`<span class="wstat"><i style="background:var(--red)">!</i>${urgent}</span>`:''}</div>
+    <div class="wcats">${Object.keys(cats).sort((a,b)=>cats[b]-cats[a]).map(k=>`<span class="wcat"><span class="tile">${tileSvg(k)}</span>${cats[k]}</span>`).join('')}</div></div></div>
+    ${tasks.length&&!open?`<div class="wparty">★ ★ ★ ${esc(T_.done)} ★ ★ ★</div>`:''}
+    <div class="wgrid">${cards.map(({w,m,d})=>`<div class="wcard ${d===m.length?'alldone':''}"><div class="whead">${dot(w,56)}<b>${esc(w.naam)}</b>${donut(d,m.length,64,8)}</div>
+      <div class="wtiles">${m.map(x=>`<div class="wt ${x.klaar?'done':''} ${x.dringend&&!x.klaar?'urgent':''}"><span class="tile">${tileSvg(x.ikoon)}</span><span>${esc(x.wat)}</span></div>`).join('')}</div></div>`).join('')}</div>
+    ${tasks.length?'':`<div class="wparty" style="color:var(--mute)">${esc(T_.none)}</div>`}
+    <div class="wfoot"><span>↻ ${hm}</span><span>${navigator.onLine?'':'Geen sein nie'}</span></div>`;
+}
+
+/* ---------- Dagbord: tik 'n taak, tik dan 'n werker om dit te skuif ---------- */
+let pSel=null;
+function renderPlan(){
+  const T_=t(),list=D.take.filter(x=>x.datum===day||(day===TODAY&&!x.klaar&&x.datum<TODAY));
+  const sel=pSel&&list.find(x=>x.id===pSel);if(!sel)pSel=null;
+  const done=list.filter(x=>x.klaar).length;
+  $('plan').innerHTML=`${sel?`<div class="pbar"><span class="tile" style="width:40px;height:40px;border-radius:10px">${tileSvg(sel.ikoon)}</span><span style="flex:1">${esc(sel.wat)} — tik 'n werker om dit daarheen te skuif</span><button class="btn" data-psel="">✕</button></div>`
+      :`<div class="pbar" style="background:var(--card);color:inherit;border:2px solid var(--line)">${donut(done,list.length,52,7)}<span style="flex:1">${done} van ${list.length} klaar · tik 'n taak om dit te skuif</span></div>`}
+    ${sel?`<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">${crew().map(w=>{const own=sel.werker_id===w.id,n=list.filter(x=>x.werker_id===w.id).length;
+      return `<button class="pw ${own?'':'target'}" data-pto="${own?'':esc(w.id)}" style="display:grid;justify-items:center;gap:6px;cursor:pointer;font-weight:700;font-size:18px;${own?'opacity:.45':''}">${dot(w,56)}<span>${esc(w.naam)}</span><span class="note">${own?'nou hier':n+' take'}</span></button>`}).join('')}</div>`:crew().map(w=>{const m=list.filter(x=>x.werker_id===w.id).sort((a,b)=>(a.klaar-b.klaar)||(b.dringend-a.dringend));
+      const can=sel&&sel.werker_id!==w.id;
+      return `<div class="pw ${can?'target':''}"><button class="ph" data-pto="${can?esc(w.id):''}">${dot(w,40)}<span>${esc(w.naam)}</span>${can?'<span class="go">⇢ hierheen</span>':`<span class="n">${m.filter(x=>x.klaar).length}/${m.length}</span>`}</button>
+        ${m.map(x=>`<div class="pt ${x.klaar?'done':''} ${pSel===x.id?'sel':''}"><span class="tile" style="${x.klaar?'background:var(--green)':x.dringend?'background:var(--red)':''}">${tileSvg(x.ikoon)}</span>
+          <div class="grow" data-pselt="${esc(x.id)}" role="button"><div style="font-weight:700">${x.klaar?'✓ ':''}${esc(x.wat)}</div>${x.plek||x.datum!==day?`<div class="note">${esc(x.plek||'')}${x.datum!==day?' · '+fmt(x.datum):''}</div>`:''}</div>
+          <button class="btn" data-pday="${esc(x.id)}" data-n="-1" aria-label="Vorige dag">◀</button><button class="btn" data-pday="${esc(x.id)}" data-n="1" aria-label="Volgende dag">▶</button><button class="btn" data-pdel="${esc(x.id)}" aria-label="Vee uit">✕</button></div>`).join('')}</div>`}).join('')}`;
+  if(sel)window.scrollTo({top:0,behavior:'smooth'});
+}
+document.addEventListener('click',async e=>{
+  if(view!=='skuif')return;
+  const g=e.target.closest('[data-pselt]');if(g){pSel=pSel===g.dataset.pselt?null:g.dataset.pselt;renderPlan();return}
+  const b=e.target.closest('button');if(!b)return;const B=b.dataset;
+  if('psel' in B){pSel=null;renderPlan();return}
+  if(B.pto&&pSel){const x=D.take.find(t=>t.id===pSel);if(!x)return;x.werker_id=B.pto;const id=pSel;pSel=null;renderPlan();send('skuif',{id,werker_id:B.pto},'Geskuif na '+wk(B.pto).naam+'.');return}
+  if(B.pday){const x=D.take.find(t=>t.id===B.pday);if(!x)return;const nd=addD(x.datum<day?day:x.datum,Number(B.n));x.datum=nd;if(pSel===x.id)pSel=null;renderPlan();send('skuif',{id:x.id,datum:nd},'Geskuif na '+fmt(nd)+'.');return}
+  if(B.pdel){if(B.c==='1'){D.take=D.take.filter(t=>t.id!==B.pdel);renderPlan();send('taak_weg',{id:B.pdel},'Uitgevee.')}else{B.c='1';b.textContent='Seker?'}return}
+});
+
 /* ---------- Begin ---------- */
 (async()=>{
   const qp=new URLSearchParams(location.search),qr=qp.get('k');
   if(qr){history.replaceState(null,'',location.pathname);try{const j=await api('teken_in',{qr});if(j.ok){key=j.sleutel;ls.set('tb-k',key);me=j.ek}else status('Die QR-kode werk nie meer nie. Vra Jaco vir \'n nuwe een.')}catch(e){status('Geen sein nie. Probeer weer.')}}
   const c=ls.get('tb-cache',null);if(key&&c&&c.ek){D=c;me=c.ek}
-  if(me){view=isAdmin()?'admin':'work';who=isBoss()?'all':me.id}
+  if(me){view=me.rol==='bord'?'bord':isAdmin()?'admin':'work';who=isBoss()?'all':me.id}
   render();showOffline();if(key){await flush();await sync()}
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();

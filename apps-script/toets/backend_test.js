@@ -104,5 +104,24 @@ sal -= kb.alle_voorskotte.reduce((a, l) => a + ((l.aantal < 0 || l.uitbetaal) ? 
 console.log('Kitty saldo na uitgawes', sal); assert.strictEqual(sal, 2000 - 200 - 300 - 430 - 48);
 // opstel weer op bestaande Sheet: kolomme bygevoeg, niks gedupliseer nie
 wk.__x.opstel(); assert.strictEqual(rows(wkSS, 'Produkte').length, 66); assert.strictEqual(rows(tbSS, 'Werkers').filter(w => w.naam === 'Happy').length, 1);
+// Dagbord: skuif 'n taak, en die winkel-bord sien net vandag se take
+{
+  const t1 = tb.call('sinkroniseer', { sleutel: happyKey }).take[0];
+  assert.strictEqual(tb.call('skuif', { sleutel: happyKey, id: t1.id, werker_id: 'thabang' }).fout, 'nie_toegelaat', 'werker mag nie skuif nie');
+  assert(tb.call('skuif', { sleutel: jacoKey, id: t1.id, werker_id: 'thabang' }).ok);
+  assert.strictEqual(tb.call('sinkroniseer', { sleutel: jacoKey }).take.find(x => x.id === t1.id).werker_id, 'thabang');
+  assert.strictEqual(tb.call('skuif', { sleutel: jacoKey, id: t1.id, werker_id: 'bestaan-nie' }).fout, 'onbekende_werker');
+  tb.__x.maakBord(); tb.__x.maakBord();
+  const bords = rows(tbSS, 'Werkers').filter(w => w.rol === 'bord'); assert.strictEqual(bords.length, 1, 'een bord');
+  const bk = tb.call('teken_in', { qr: bords[0].sleutel }); assert(bk.ok && bk.ek.rol === 'bord');
+  const bs = tb.call('sinkroniseer', { sleutel: bk.sleutel });
+  assert(bs.ok && bs.take.some(x => x.id === t1.id) && bs.boodskappe.length === 0 && bs.winkel.length === 0);
+  assert(!bs.mense.some(w => w.rol === 'admin' || w.rol === 'bord'), 'bord wys net werkers');
+  assert.strictEqual(tb.call('klaar', { sleutel: bk.sleutel, id: t1.id, klaar: true }).fout, 'nie_toegelaat', 'bord mag niks verander nie');
+  assert(!tb.call('mense').mense.some(w => w.id === 'bord'), 'bord nie op aanmeldskerm nie');
+  assert(tb.call('skuif', { sleutel: jacoKey, id: t1.id, datum: '2099-01-01' }).ok);
+  assert(!tb.call('sinkroniseer', { sleutel: bk.sleutel }).take.some(x => x.id === t1.id), 'ander dag nie op bord nie');
+  console.log('Dagbord en winkel-bord: reg');
+}
 console.log('doGet', wk.__x.doGet ? '' : '');
 console.log('\nALLE AGTERKANT-TOETSE GESLAAG');

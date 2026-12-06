@@ -1,5 +1,5 @@
 /**
- * Agri Bekker Taakbord (v6) – die brug tussen die app en hierdie Google Sheet.
+ * Agri Bekker Taakbord (v7) – die brug tussen die app en hierdie Google Sheet.
  * Plak hierdie hele lêer in Extensions › Apps Script (vervang alles wat daar staan).
  * Kies dan bo-aan die funksie "opstel" en druk Run (een keer).
  * Daarna: Deploy › New deployment › Web app › Execute as: Me › Who has access: Anyone.
@@ -52,10 +52,11 @@ function doPost(e) {
   try {
     const req = JSON.parse(e.postData.contents || '{}');
     const a = req.action;
-    if (a === 'mense') return json_({ ok: true, mense: rows_('Werkers').filter(w => truthy_(w.aktief)).map(w => ({ id: w.id, naam: w.naam, kleur: w.kleur })) });
+    if (a === 'mense') return json_({ ok: true, mense: rows_('Werkers').filter(w => truthy_(w.aktief) && w.rol !== 'bord').map(w => ({ id: w.id, naam: w.naam, kleur: w.kleur })) });
     if (a === 'teken_in') return json_(signIn_(req));
     const me = auth_(req.sleutel);
     if (!me) return json_({ ok: false, fout: 'nie_ingeteken' });
+    if (me.rol === 'bord' && a !== 'sinkroniseer') return json_({ ok: false, fout: 'nie_toegelaat' });
     if (a === 'media') return json_(media_(req.id, me));
     lock.waitLock(20000);
     let out;
@@ -67,6 +68,7 @@ function doPost(e) {
       case 'status':       out = msgStatus_(me, req); break;
       case 'take_by':      out = addTasks_(me, req); break;
       case 'taak_weg':     out = delTask_(me, req); break;
+      case 'skuif':        out = moveTask_(me, req); break;
       case 'werker':       out = saveWorker_(me, req); break;
       case 'kennis_by':    out = addNotice_(me, req); break;
       case 'nota_by':      out = addNote_(me, req); break;
@@ -111,6 +113,7 @@ function pub_(w) { return { id: w.id, naam: w.naam, kleur: w.kleur, rol: w.rol, 
 /* ---------- Alles wat die app nodig het ---------- */
 function sync_(me, req) {
   const today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
+  if (me.rol === 'bord') return bordSync_(me, today);
   const month = (req.maand || today.slice(0, 7));
   const boss = isBoss_(me);
   let take = rows_('Take').map(fixTask_);
@@ -127,7 +130,7 @@ function sync_(me, req) {
   if (laaste) { const p = laaste.split('-').map(Number); winkelVanaf = Utilities.formatDate(new Date(p[0], p[1] - 1, p[2] + 1, 12), TZ, 'yyyy-MM-dd'); }
   const winkel = rows_('Winkel').map(r => ({ datum: dstr_(r.datum), werker_id: r.werker_id, bedrag: Number(r.bedrag) || 0, items: r.items }))
     .filter(r => isAdmin_(me) ? r.datum.slice(0, 7) === month : (r.werker_id === me.id && (winkelVanaf ? r.datum >= winkelVanaf : r.datum.slice(0, 7) === month)));
-  const mense = rows_('Werkers').filter(w => truthy_(w.aktief) || isAdmin_(me)).map(w => {
+  const mense = rows_('Werkers').filter(w => isAdmin_(me) || (truthy_(w.aktief) && w.rol !== 'bord')).map(w => {
     const p = pub_(w); if (isAdmin_(me)) { p.pin = String(w.pin); p.sleutel = w.sleutel; p.aktief = truthy_(w.aktief); } return p; });
   const forMe = v => { const l = String(v || 'almal').split(','); return l.indexOf('almal') >= 0 || l.indexOf(me.id) >= 0; };
   const gesien = rows_('Gesien').map(g => ({ item_id: g.item_id, werker_id: g.werker_id, om: str_(g.om), dag: dstr_(g.dag) }));
@@ -192,6 +195,44 @@ function addTasks_(me, req) {
   const rows = (req.take || []).slice(0, 200).map((t, i) => ['t' + Date.now() + i, t.datum, t.werker_id, t.ikoon, t.wat, t.plek || '', !!t.dringend, false, '', foto, video, stem, leer, me.id, now_()]);
   if (rows.length) sh.getRange(sh.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
   return { ok: true, getal: rows.length };
+}
+
+/* ---------- Dagbord: take skuif en die winkel-bord ---------- */
+// Skuif 'n taak na 'n ander werker en/of 'n ander dag (net admin en bestuur).
+function moveTask_(me, req) {
+  if (!isBoss_(me)) return { ok: false, fout: 'nie_toegelaat' };
+  const sh = sheet_('Take'), r = findRow_(sh, req.id);
+  if (!r) return { ok: false, fout: 'nie_gevind' };
+  const ch = {};
+  if (req.werker_id) {
+    const w = rows_('Werkers').find(x => x.id === req.werker_id && truthy_(x.aktief) && x.rol !== 'bord');
+    if (!w) return { ok: false, fout: 'onbekende_werker' };
+    ch.werker_id = w.id;
+  }
+  if (req.datum) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(req.datum))) return { ok: false, fout: 'verkeerde_datum' };
+    ch.datum = "'" + req.datum;
+  }
+  setCells_(sh, r, ch);
+  return { ok: true };
+}
+// Die winkel-bord (rol 'bord') sien net vandag se take van almal: geen boodskappe, geld of notas nie.
+function bordSync_(me, today) {
+  const crew = rows_('Werkers').filter(w => truthy_(w.aktief) && w.rol !== 'admin' && w.rol !== 'bord');
+  const ids = {}; crew.forEach(w => ids[w.id] = 1);
+  const take = rows_('Take').map(fixTask_).filter(t => ids[t.werker_id] && (t.datum === today || (!t.klaar && t.datum < today)))
+    .map(t => ({ id: t.id, datum: t.datum, werker_id: t.werker_id, ikoon: t.ikoon, wat: t.wat, plek: t.plek, dringend: t.dringend, klaar: t.klaar }));
+  return { ok: true, ek: pub_(me), vandag: today, take, mense: crew.map(pub_), boodskappe: [], antwoorde: [], winkel: [], kennis: [], notas: [], gesien: [] };
+}
+// Run EEN keer: maak die winkel-bord se aanmelding en wys die skakel om op die tablet oop te maak.
+function maakBord() {
+  const sh = sheet_('Werkers');
+  let w = rows_('Werkers').find(x => x.rol === 'bord');
+  if (!w) {
+    sh.appendRow(['bord', 'Winkel-bord', '#5d6656', 'bord', "'" + randPin_(), false, token_(), true]);
+    w = rows_('Werkers').find(x => x.rol === 'bord');
+  }
+  Logger.log('Maak hierdie skakel op die winkel-tablet oop:\nhttps://agribekker-ops.github.io/taakbord/?k=' + w.sleutel);
 }
 
 function delTask_(me, req) {
@@ -291,8 +332,8 @@ function invoer() {
 function invoerLeer_(data) {
   const lys = Array.isArray(data) ? data : (data.take || []);
   const ws = rows_('Werkers').filter(w => truthy_(w.aktief));
-  const span = ws.filter(w => w.rol !== 'admin');
-  const vind = v => { const k = String(v || '').trim().toLowerCase(); return ws.find(w => String(w.id).toLowerCase() === k || String(w.naam).toLowerCase() === k); };
+  const span = ws.filter(w => w.rol !== 'admin' && w.rol !== 'bord');
+  const vind = v => { const k = String(v || '').trim().toLowerCase(); return ws.find(w => w.rol !== 'bord' && (String(w.id).toLowerCase() === k || String(w.naam).toLowerCase() === k)); };
   const sh = sheet_('Take');
   const bestaan = {};
   rows_('Take').forEach(t => bestaan[dstr_(t.datum) + '|' + t.werker_id + '|' + String(t.wat).trim().toLowerCase()] = 1);
