@@ -127,5 +127,31 @@ wk.__x.opstel(); assert.strictEqual(rows(wkSS, 'Produkte').length, 66); assert.s
   assert(bs.week.every(w => 'ikoon' in w && 'wat' in w), 'bord se week het ikone');
   console.log('Dagbord en winkel-bord: reg');
 }
+// Speletjie: net Jaco gee sterre; die winkel bly onaangeraak
+{
+  const heidiKey = rows(tbSS, 'Werkers').find(w => w.id === 'heidi').sleutel;
+  const winkelVoor = JSON.stringify(rows(tbSS, 'Winkel'));
+  const totVoor = tb.call('sinkroniseer', { sleutel: happyKey }).winkel.reduce((a, x) => a + x.bedrag, 0);
+  const g = tb.call('boodskap', { sleutel: happyKey, soort: 'goed', teks: 'Hek reggemaak' }); assert(g.ok);
+  assert.strictEqual(tb.call('ster', { sleutel: heidiKey, boodskap_id: g.id, sterre: 1 }).fout, 'nie_toegelaat', 'net Jaco gee sterre');
+  assert.strictEqual(tb.call('ster', { sleutel: happyKey, boodskap_id: g.id, sterre: 1 }).fout, 'nie_toegelaat');
+  assert(tb.call('ster', { sleutel: jacoKey, boodskap_id: g.id, sterre: 2 }).ok);
+  const hs = tb.call('sinkroniseer', { sleutel: happyKey });
+  assert.strictEqual(hs.gam.happy.sterre_maand, 2, 'Happy het 2 sterre');
+  assert(typeof hs.gam.happy.vuur === 'number' && hs.gam.happy.kentekens.length === 6 && hs.span && 'beloning' in hs.span);
+  assert.strictEqual(Object.keys(hs.gam).length, 1, 'werker sien net sy eie');
+  assert.strictEqual(hs.winkel.reduce((a, x) => a + x.bedrag, 0), totVoor, 'winkeltotaal dieselfde');
+  assert.strictEqual(JSON.stringify(rows(tbSS, 'Winkel')), winkelVoor, 'Winkel-tab onaangeraak');
+  const bk2 = rows(tbSS, 'Werkers').find(w => w.rol === 'bord').sleutel;
+  const bg = tb.call('sinkroniseer', { sleutel: bk2 }).gam;
+  assert(bg.happy && bg.happy.sterre_maand === 2 && !('krediet_rand' in bg.happy) && !('rand_maand' in bg.happy), 'bord wys sterre, geen geld');
+  const hd = tb.call('sinkroniseer', { sleutel: heidiKey }).gam;
+  assert(hd.happy && !('rand_maand' in hd.happy), 'Heidi sien nie rand nie');
+  const mv = tb.call('maandverslag', { sleutel: jacoKey, werker_id: 'happy', maand: today.slice(0, 7) });
+  const maandSom = rows(tbSS, 'Winkel').filter(r => r.werker_id === 'happy' && String(r.datum instanceof Date ? r.datum.toISOString() : r.datum).slice(0, 7) === today.slice(0, 7)).reduce((a, r) => a + Number(r.bedrag), 0);
+  assert(mv.ok && mv.sterre_maand === 2 && mv.winkel_totaal === maandSom && mv.goed.length >= 1, 'maandverslag');
+  assert.strictEqual(tb.call('maandverslag', { sleutel: heidiKey, werker_id: 'happy', maand: today.slice(0, 7) }).fout, 'nie_toegelaat');
+  console.log('Speletjie en maandverslag: reg (winkel onaangeraak)');
+}
 console.log('doGet', wk.__x.doGet ? '' : '');
 console.log('\nALLE AGTERKANT-TOETSE GESLAAG');

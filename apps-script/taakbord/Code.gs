@@ -1,5 +1,5 @@
 /**
- * Agri Bekker Taakbord (v9) – die brug tussen die app en hierdie Google Sheet.
+ * Agri Bekker Taakbord (v10) – die brug tussen die app en hierdie Google Sheet.
  * Plak hierdie hele lêer in Extensions › Apps Script (vervang alles wat daar staan).
  * Kies dan bo-aan die funksie "opstel" en druk Run (een keer).
  * Daarna: Deploy › New deployment › Web app › Execute as: Me › Who has access: Anyone.
@@ -33,6 +33,7 @@ function opstel() {
   const blank = ss.getSheetByName('Sheet1') || ss.getSheetByName('Blad1');
   if (blank && ss.getSheets().length > 1) ss.deleteSheet(blank);
   folder_();
+  instellingsTab_();
   const w = ss.getSheetByName('Werkers');
   if (w.getLastRow() === 1) {
     w.appendRow(['jaco', 'Jaco', '#5d6656', 'admin', "'" + randPin_(), true, token_(), true]);
@@ -69,6 +70,8 @@ function doPost(e) {
       case 'take_by':      out = addTasks_(me, req); break;
       case 'taak_weg':     out = delTask_(me, req); break;
       case 'skuif':        out = moveTask_(me, req); break;
+      case 'ster':         out = giveStar_(me, req); break;
+      case 'maandverslag': out = monthReport_(me, req); break;
       case 'werker':       out = saveWorker_(me, req); break;
       case 'kennis_by':    out = addNotice_(me, req); break;
       case 'nota_by':      out = addNote_(me, req); break;
@@ -142,7 +145,11 @@ function sync_(me, req) {
   // Die werker se eie week (Ma tot So) vir sy weekpaneel.
   const [wma, wso] = weekRange_(today);
   const week = boss ? [] : rows_('Take').map(fixTask_).filter(t => t.werker_id === me.id && t.datum >= wma && t.datum <= wso).map(weekItem_);
-  return { ok: true, ek: pub_(me), vandag: today, winkel_vanaf: winkelVanaf, week_van: wma, week_tot: wso, week, take, boodskappe: bs.slice(-300), antwoorde: ant, winkel, mense, kennis, notas,
+  const crewIds = rows_('Werkers').filter(w => truthy_(w.aktief) && w.rol !== 'admin' && w.rol !== 'bord').map(w => w.id);
+  const gamAll = gam_(crewIds, today), gam = {};
+  (boss ? crewIds : [me.id]).forEach(id => { if (gamAll.wie[id]) gam[id] = gamAll.wie[id]; });
+  if (!isAdmin_(me)) Object.keys(gam).forEach(id => { if (id !== me.id) { delete gam[id].krediet_rand; delete gam[id].rand_maand; } });
+  return { ok: true, ek: pub_(me), vandag: today, winkel_vanaf: winkelVanaf, week_van: wma, week_tot: wso, week, gam, span: gamAll.span, take, boodskappe: bs.slice(-300), antwoorde: ant, winkel, mense, kennis, notas,
     gesien: gesien.filter(g => ids2[g.item_id] && (boss || g.werker_id === me.id)) };
 }
 
@@ -200,6 +207,99 @@ function addTasks_(me, req) {
   return { ok: true, getal: rows.length };
 }
 
+/* ---------- Speletjie: sterre, vuurtjies, kentekens en die span se dam ---------- */
+// Kentekens: na 10 / 25 / 50 klaar take van een soort = brons / silwer / goud.
+const KENTEKENS = [
+  { k: 'draad', n: 'Draadspanner', ik: ['draad', 'hek'] },
+  { k: 'water', n: 'Waterman', ik: ['water', 'windpomp'] },
+  { k: 'vee', n: 'Veewagter', ik: ['skape', 'lammers', 'beeste', 'dip', 'skeer', 'roofdier', 'dood'] },
+  { k: 'trekker', n: 'Trekkerbaas', ik: ['trekker', 'spuit', 'plant'] },
+  { k: 'voer', n: 'Voerman', ik: ['voer', 'soutlek'] },
+  { k: 'herstel', n: 'Hersteller', ik: ['herstel', 'skoonmaak', 'dorp', 'vuur', 'ander'] }
+];
+const VLAKKE = [10, 25, 50];
+function instellingsTab_() {
+  const ss = SpreadsheetApp.getActive();
+  let sh = ss.getSheetByName('Instellings');
+  if (!sh) {
+    sh = ss.insertSheet('Instellings');
+    sh.appendRow(['sleutel', 'waarde', 'wat dit beteken']);
+    sh.appendRow(['krediet_rand', 0, 'Hoeveel rand een ster (krediet) werd is. 0 = nog nie besluit nie.']);
+    sh.appendRow(['span_beloning', 'Braai vir die span', 'Wat die span kry as die dam (week) 100% vol is.']);
+    sh.setFrozenRows(1); sh.getRange(1, 1, 1, 3).setFontWeight('bold');
+  }
+  return sh;
+}
+function instelling_(k, def) {
+  const sh = SpreadsheetApp.getActive().getSheetByName('Instellings');
+  if (!sh) return def;
+  const r = rows_('Instellings').find(x => x.sleutel === k);
+  return r && r.waarde !== '' ? r.waarde : def;
+}
+// Net Jaco (admin) gee sterre vir 'Iets goeds gedoen'. 1 ster = 1 krediet. Raak nooit die winkel nie.
+function giveStar_(me, req) {
+  if (!isAdmin_(me)) return { ok: false, fout: 'nie_toegelaat' };
+  const sh = sheet_('Boodskappe'), r = findRow_(sh, req.boodskap_id);
+  if (!r) return { ok: false, fout: 'nie_gevind' };
+  const b = rowObj_(sh, r);
+  if (b.soort !== 'goed') return { ok: false, fout: 'net_iets_goeds' };
+  const n = Math.max(0, Math.min(3, Number(req.sterre) || 0));
+  ensureCol_(sh, 'sterre'); ensureCol_(sh, 'ster_om');
+  setCells_(sh, r, { sterre: n, ster_om: n ? now_() : '', status: n ? 'ster' : 'beantwoord' });
+  return { ok: true };
+}
+function gam_(ids, today) {
+  const want = {}; ids.forEach(id => want[id] = 1);
+  const take = rows_('Take').map(fixTask_).filter(t => want[t.werker_id]);
+  const bs = rows_('Boodskappe').filter(b => b.soort === 'goed' && want[b.deur] && Number(b.sterre) > 0);
+  const maand = today.slice(0, 7), rand = Number(instelling_('krediet_rand', 0)) || 0;
+  const wie = {};
+  ids.forEach(id => {
+    const mine = take.filter(t => t.werker_id === id), perDag = {};
+    mine.forEach(t => { (perDag[t.datum] = perDag[t.datum] || []).push(t); });
+    let vuur = 0;
+    Object.keys(perDag).filter(d => d <= today).sort().reverse().some(d => {
+      const all = perDag[d].every(t => t.klaar);
+      if (all) { vuur++; return false; }
+      return d !== today;
+    });
+    const klaar = mine.filter(t => t.klaar);
+    const kentekens = KENTEKENS.map(K => {
+      const n = klaar.filter(t => K.ik.indexOf(t.ikoon) >= 0).length;
+      const vlak = VLAKKE.filter(v => n >= v).length;
+      return { k: K.k, n: K.n, ikoon: K.ik[0], getal: n, vlak, volgende: VLAKKE[vlak] || null };
+    });
+    const st = bs.filter(b => b.deur === id);
+    const sm = st.filter(b => dstr_(b.ster_om || b.om).slice(0, 7) === maand).reduce((a, b) => a + Number(b.sterre), 0);
+    const tot = st.reduce((a, b) => a + Number(b.sterre), 0);
+    wie[id] = { vuur, kentekens, sterre_maand: sm, sterre_tot: tot, krediet_rand: rand, rand_maand: rand ? sm * rand : 0 };
+  });
+  const [ma, so] = weekRange_(today), wk = take.filter(t => t.datum >= ma && t.datum <= so);
+  return { wie, span: { klaar: wk.filter(t => t.klaar).length, totaal: wk.length, beloning: String(instelling_('span_beloning', 'Braai vir die span')) } };
+}
+// Een-blad maandverslag vir een werker (net admin).
+function monthReport_(me, req) {
+  if (!isAdmin_(me)) return { ok: false, fout: 'nie_toegelaat' };
+  const w = rows_('Werkers').find(x => x.id === req.werker_id);
+  if (!w) return { ok: false, fout: 'nie_gevind' };
+  const maand = String(req.maand || '').slice(0, 7);
+  if (!/^\d{4}-\d{2}$/.test(maand)) return { ok: false, fout: 'verkeerde_maand' };
+  const take = rows_('Take').map(fixTask_).filter(t => t.werker_id === w.id && t.datum.slice(0, 7) === maand)
+    .map(t => ({ datum: t.datum, ikoon: t.ikoon, wat: t.wat, plek: t.plek, klaar: t.klaar, dringend: t.dringend }));
+  const bs = rows_('Boodskappe').map(fixMsg_).filter(b => b.deur === w.id && dstr_(b.om).slice(0, 7) === maand);
+  const winkel = rows_('Winkel').map(r => ({ datum: dstr_(r.datum), werker_id: r.werker_id, bedrag: Number(r.bedrag) || 0 }))
+    .filter(r => r.werker_id === w.id && r.datum.slice(0, 7) === maand);
+  const voorskot = bs.filter(b => b.soort === 'vra' && /voorskot/i.test(String(b.tipe)) && Number(b.goedgekeur) > 0).reduce((a, b) => a + Number(b.goedgekeur), 0);
+  const today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
+  const g = gam_([w.id], today).wie[w.id];
+  const sterreMaand = bs.filter(b => b.soort === 'goed').reduce((a, b) => a + (Number(b.sterre) || 0), 0);
+  return { ok: true, werker: pub_(w), maand, take,
+    goed: bs.filter(b => b.soort === 'goed').map(b => ({ om: b.om, teks: b.teks, sterre: b.sterre })),
+    probleme: bs.filter(b => b.soort === 'probleem').length, vrae: bs.filter(b => b.soort === 'vra').length,
+    winkel_totaal: winkel.reduce((a, r) => a + r.bedrag, 0), winkel_aantal: winkel.length, voorskot,
+    sterre_maand: sterreMaand, krediet_rand: g.krediet_rand, vuur: g.vuur, kentekens: g.kentekens };
+}
+
 /* ---------- Dagbord: take skuif en die winkel-bord ---------- */
 // Skuif 'n taak na 'n ander werker en/of 'n ander dag (net admin en bestuur).
 function moveTask_(me, req) {
@@ -227,7 +327,9 @@ function bordSync_(me, today) {
     .map(t => ({ id: t.id, datum: t.datum, werker_id: t.werker_id, ikoon: t.ikoon, wat: t.wat, plek: t.plek, dringend: t.dringend, klaar: t.klaar }));
   const [ma, so] = weekRange_(today);
   const week = rows_('Take').map(fixTask_).filter(t => ids[t.werker_id] && t.datum >= ma && t.datum <= so).map(weekItem_);
-  return { ok: true, ek: pub_(me), vandag: today, week_van: ma, week_tot: so, week, take, mense: crew.map(pub_), boodskappe: [], antwoorde: [], winkel: [], kennis: [], notas: [], gesien: [] };
+  const g = gam_(crew.map(w => w.id), today);
+  Object.keys(g.wie).forEach(id => { delete g.wie[id].krediet_rand; delete g.wie[id].rand_maand; });
+  return { ok: true, ek: pub_(me), vandag: today, week_van: ma, week_tot: so, week, gam: g.wie, span: g.span, take, mense: crew.map(pub_), boodskappe: [], antwoorde: [], winkel: [], kennis: [], notas: [], gesien: [] };
 }
 // Maandag en Sondag van die week waarin 'today' val.
 function weekRange_(today) {
@@ -424,7 +526,7 @@ function fixTask_(t) {
   return { id: t.id, datum: dstr_(t.datum), werker_id: t.werker_id, ikoon: t.ikoon, wat: t.wat, plek: t.plek, dringend: truthy_(t.dringend), klaar: truthy_(t.klaar), foto: t.foto, video: t.video, stem: t.stem, leer: t.leer };
 }
 function fixMsg_(b) {
-  return { id: b.id, soort: b.soort, deur: b.deur, om: str_(b.om), tipe: b.tipe, bedrag: b.bedrag, goedgekeur: b.goedgekeur == null ? '' : b.goedgekeur, stem: b.stem, foto: b.foto, video: b.video, leer: b.leer, teks: b.teks, plek: b.plek, status: b.status };
+  return { id: b.id, soort: b.soort, deur: b.deur, om: str_(b.om), tipe: b.tipe, bedrag: b.bedrag, goedgekeur: b.goedgekeur == null ? '' : b.goedgekeur, sterre: Number(b.sterre) || 0, stem: b.stem, foto: b.foto, video: b.video, leer: b.leer, teks: b.teks, plek: b.plek, status: b.status };
 }
 function dstr_(d) { return d instanceof Date ? Utilities.formatDate(d, TZ, 'yyyy-MM-dd') : String(d).slice(0, 10); }
 function str_(d) { return d instanceof Date ? Utilities.formatDate(d, TZ, 'yyyy-MM-dd HH:mm') : String(d); }
