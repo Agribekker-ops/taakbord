@@ -1,0 +1,39 @@
+# Agri Bekker Taakbord en Winkel: waar alles is
+
+Hierdie repo is die enigste ware bron van die kode vir albei apps. Lees dit eerste voordat jy enigiets aan die taakbord of die winkel verander.
+
+## Die twee apps
+
+| | Taakbord | Winkel |
+|---|---|---|
+| Skerm (GitHub Pages) | https://agribekker-ops.github.io/taakbord/ | Toonbank: https://agribekker-ops.github.io/taakbord/winkel/ · Back office: https://agribekker-ops.github.io/taakbord/winkel/bo/ |
+| Lêers in hierdie repo | `index.html`, `sw.js`, `config.js`, `manifest.json` | `winkel/` (en `winkel/bo/`) |
+| Google Sheet | "Agri Bekker Taakbord" `1ZZEZan324-bYMvf-8-5a2IB4lvH_Cg3G4XpzCVgztBQ` | "Agri Bekker Winkel" `1oH5HVVN1H7K9tDCEIHBy5WVeuvtmQmUuuo76YwKG29w` |
+| Apps Script (gebind aan die Sheet) | `apps-script/taakbord/Code.gs` | `apps-script/winkel/Code.gs` |
+| Web app-URL | `.../AKfycbyFc_2Af9BRA0y9itf4SVnZj2awGXZR5vNaONwdyri8pGrcCz7hRA-VHDBM4K9IooUXXg/exec` (in `config.js`) | `.../AKfycbx7TpdfYwHO4ZdS74NO42fFxpalX6pDTz4KHGcsHAx5z4SLSqfCxeePRbYrkIICHFyt/exec` (in `winkel/config.js`) |
+
+Albei Sheets en scripts behoort aan ajsbekker@gmail.com. Die app stuur POST met JSON, met Content-Type text/plain.
+
+## Hoe die twee met mekaar praat
+
+Die winkel-script maak die taakbord se Sheet oop met `SpreadsheetApp.openById`. Die taakbord-script hoef niks van die winkel te weet nie.
+
+- **Rekeningverkoop en regstelling:** die winkel skryf 'n reël (datum, werker_id, bedrag, items) in die taakbord se **Winkel**-tab. `werker_id` kom uit die winkel se Rekeninge-tab (`taakbord_id`).
+- **Afsluiting:** die winkel skryf (werker_id of `almal`, tot_datum) in die taakbord se **WinkelAfsluit**-tab. Die taakbord wys dan "Winkel sedert [datum]".
+- **Voorskot:** 'n werker vra op die taakbord (`Boodskappe`, soort `vra`, tipe "Geld / voorskot"). Jaco sê Ja en kan die bedrag verander; dit word in die kolom `goedgekeur` gestoor. Elke 5 minute (trigger `voorskotteInvoer`) en by elke tablet-sinkronisering lees die winkel dit in. Die voorskot gaan dan op die werker se rekening en wag op die tablet onder "Voorskotte om uit te betaal".
+- **Peter Pan Kontant Kitty:** dit leef net in die winkel (Kitty-tab). Saldo = ingesit − uitgawes + kleingeld terug − voorskotte uitbetaal.
+
+## Veranderinge uitrol
+
+1. **Apps Script:** Jaco plak die hele `Code.gs` in die regte script en kies **Deploy › Manage deployments › potlood › Version: New version › Deploy**. Die URL bly dan dieselfde. Claude kan nie by script.google.com nie.
+2. **Skerms:** commit en push na `main`; GitHub Pages werk dit self by.
+3. Verander jy `winkel/index.html`, draai dan `python3 tools/maak-bo.py` sodat die back office-bladsy saam verander.
+4. Verander jy `sw.js` of `winkel/sw.js`, verhoog dan die cache-naam (`taakbord-vN` of `winkel-vN`). Elke sw maak net sy eie caches skoon.
+5. **Toets eers:** `node apps-script/toets/backend_test.js` draai albei Code.gs-lêers teen 'n nagemaakte Sheet.
+
+## Reëls
+
+- Die taakbord se bestaande aksies moet altyd onveranderd bly werk.
+- Nuwe kolomme kom altyd agteraan. `opstel` in die winkel voeg ontbrekende kolomme self by en dupliseer niks as dit weer gedraai word nie.
+- Geen PINs, wagwoorde of tokens in hierdie repo nie, want dit is publiek. Die PINs staan net in die Sheets (Kassiere-tab en Werkers-tab).
+- Alles vir Jaco is in Afrikaans. Gebruik die Engelse woorde "chat" en "tab".
