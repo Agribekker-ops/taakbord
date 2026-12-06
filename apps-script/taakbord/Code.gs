@@ -1,5 +1,5 @@
 /**
- * Agri Bekker Taakbord (v7) – die brug tussen die app en hierdie Google Sheet.
+ * Agri Bekker Taakbord (v8) – die brug tussen die app en hierdie Google Sheet.
  * Plak hierdie hele lêer in Extensions › Apps Script (vervang alles wat daar staan).
  * Kies dan bo-aan die funksie "opstel" en druk Run (een keer).
  * Daarna: Deploy › New deployment › Web app › Execute as: Me › Who has access: Anyone.
@@ -222,7 +222,14 @@ function bordSync_(me, today) {
   const ids = {}; crew.forEach(w => ids[w.id] = 1);
   const take = rows_('Take').map(fixTask_).filter(t => ids[t.werker_id] && (t.datum === today || (!t.klaar && t.datum < today)))
     .map(t => ({ id: t.id, datum: t.datum, werker_id: t.werker_id, ikoon: t.ikoon, wat: t.wat, plek: t.plek, dringend: t.dringend, klaar: t.klaar }));
-  return { ok: true, ek: pub_(me), vandag: today, take, mense: crew.map(pub_), boodskappe: [], antwoorde: [], winkel: [], kennis: [], notas: [], gesien: [] };
+  // Die week (Maandag tot Sondag) vir die weekbalk: net datum, werker en klaar.
+  const p = today.split('-').map(Number), d0 = new Date(p[0], p[1] - 1, p[2], 12);
+  d0.setDate(d0.getDate() - ((d0.getDay() + 6) % 7));
+  const ma = Utilities.formatDate(d0, TZ, 'yyyy-MM-dd'); d0.setDate(d0.getDate() + 6);
+  const so = Utilities.formatDate(d0, TZ, 'yyyy-MM-dd');
+  const week = rows_('Take').map(fixTask_).filter(t => ids[t.werker_id] && t.datum >= ma && t.datum <= so)
+    .map(t => ({ datum: t.datum, werker_id: t.werker_id, klaar: t.klaar }));
+  return { ok: true, ek: pub_(me), vandag: today, week_van: ma, week_tot: so, week, take, mense: crew.map(pub_), boodskappe: [], antwoorde: [], winkel: [], kennis: [], notas: [], gesien: [] };
 }
 // Run EEN keer: maak die winkel-bord se aanmelding en wys die skakel om op die tablet oop te maak.
 function maakBord() {

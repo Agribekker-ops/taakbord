@@ -179,6 +179,16 @@ audio{width:100%}
 .pt .tile{width:48px;height:48px;border-radius:10px;flex:0 0 auto}
 .pt .grow{flex:1;cursor:pointer}
 .pt .btn{min-height:44px;padding:0 12px}
+.wweek{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:14px 20px;margin-bottom:16px}
+.wwh{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-weight:700;font-size:24px}
+.wbar{height:34px;border-radius:17px;background:var(--line);overflow:hidden;margin:10px 0 14px}
+.wbar i{display:block;height:100%;background:var(--green);border-radius:17px}
+.wdays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;text-align:center;font-weight:700}
+.wday .col{height:70px;border-radius:10px;background:var(--line);position:relative;overflow:hidden;margin:4px 0}
+.wday .col i{position:absolute;left:0;right:0;bottom:0;background:var(--green)}
+.wday.today .col{outline:3px solid var(--ochre);outline-offset:2px}
+.wday small{display:block;color:var(--mute);font-size:14px}
+.wwk{font-size:14px;color:var(--mute);font-weight:700}
 </style>
 </head>
 <body>
@@ -604,6 +614,16 @@ function donut(done,total,size,stroke){
   const r=(size-stroke)/2,c=2*Math.PI*r,f=total?done/total:0;
   return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true"><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="var(--line)" stroke-width="${stroke}"/><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="var(--green)" stroke-width="${stroke}" stroke-linecap="round" stroke-dasharray="${(c*f).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${size/2} ${size/2})"/><text x="50%" y="50%" text-anchor="middle" dominant-baseline="central" fill="currentColor" font-weight="700" font-size="${Math.round(size*(size<80?.22:.26))}">${Math.round(f*100)}%</text></svg>`;
 }
+function weekPanel(){
+  const wk=D.week||[];if(!D.week_van)return '';
+  const tot=wk.length,dn=wk.filter(x=>x.klaar).length,pc=tot?Math.round(dn/tot*100):0;
+  const days=[...Array(7)].map((_,i)=>addD(D.week_van,i));
+  return `<div class="wweek"><div class="wwh"><span>Week · ${esc(fmt(D.week_van))} – ${esc(fmt(D.week_tot))}</span><span>${dn}/${tot} · ${pc}%</span></div>
+    <div class="wbar"><i style="width:${pc}%"></i></div>
+    <div class="wdays">${days.map(d=>{const m=wk.filter(x=>x.datum===d),k=m.filter(x=>x.klaar).length;
+      return `<div class="wday ${d===TODAY?'today':''}">${DAYS[parse(d).getDay()]}<div class="col"><i style="height:${m.length?k/m.length*100:0}%"></i></div><small>${m.length?k+'/'+m.length:'–'}</small></div>`}).join('')}</div></div>`;
+}
+const wkLine=id=>{const m=(D.week||[]).filter(x=>x.werker_id===id);if(!m.length)return '';const k=m.filter(x=>x.klaar).length;return `<div class="wwk">Week ${k}/${m.length} · ${Math.round(k/m.length*100)}%</div>`};
 function renderWall(){
   const T_=t(),tasks=D.take.filter(x=>x.datum===TODAY||(!x.klaar&&x.datum<TODAY));
   const done=tasks.filter(x=>x.klaar).length,urgent=tasks.filter(x=>x.dringend&&!x.klaar).length,open=tasks.length-done;
@@ -616,8 +636,9 @@ function renderWall(){
     <div class="wbig">${esc(fmt(TODAY))} · ${hm}</div>
     <div class="wstats"><span class="wstat"><i style="background:var(--green)">✓</i>${done}</span><span class="wstat"><i style="background:var(--ochre)">○</i>${open}</span>${urgent?`<span class="wstat"><i style="background:var(--red)">!</i>${urgent}</span>`:''}</div>
     <div class="wcats">${Object.keys(cats).sort((a,b)=>cats[b]-cats[a]).map(k=>`<span class="wcat"><span class="tile">${tileSvg(k)}</span>${cats[k]}</span>`).join('')}</div></div></div>
+    ${weekPanel()}
     ${tasks.length&&!open?`<div class="wparty">★ ★ ★ ${esc(T_.done)} ★ ★ ★</div>`:''}
-    <div class="wgrid">${cards.map(({w,m,d})=>`<div class="wcard ${d===m.length?'alldone':''}"><div class="whead">${dot(w,56)}<b>${esc(w.naam)}</b>${donut(d,m.length,64,8)}</div>
+    <div class="wgrid">${cards.map(({w,m,d})=>`<div class="wcard ${d===m.length?'alldone':''}"><div class="whead">${dot(w,56)}<b>${esc(w.naam)}${wkLine(w.id)}</b>${donut(d,m.length,64,8)}</div>
       <div class="wtiles">${m.map(x=>`<div class="wt ${x.klaar?'done':''} ${x.dringend&&!x.klaar?'urgent':''}"><span class="tile">${tileSvg(x.ikoon)}</span><span>${esc(x.wat)}</span></div>`).join('')}</div></div>`).join('')}</div>
     ${tasks.length?'':`<div class="wparty" style="color:var(--mute)">${esc(T_.none)}</div>`}
     <div class="wfoot"><span>↻ ${hm}</span><span>${navigator.onLine?'':'Geen sein nie'}</span></div>`;

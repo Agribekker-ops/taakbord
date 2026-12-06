@@ -117,6 +117,7 @@ wk.__x.opstel(); assert.strictEqual(rows(wkSS, 'Produkte').length, 66); assert.s
   const bs = tb.call('sinkroniseer', { sleutel: bk.sleutel });
   assert(bs.ok && bs.take.some(x => x.id === t1.id) && bs.boodskappe.length === 0 && bs.winkel.length === 0);
   assert(!bs.mense.some(w => w.rol === 'admin' || w.rol === 'bord'), 'bord wys net werkers');
+  assert(Array.isArray(bs.week) && bs.week.some(w => w.werker_id === 'thabang') && bs.week_van <= today && bs.week_tot >= today, 'weekdata');
   assert.strictEqual(tb.call('klaar', { sleutel: bk.sleutel, id: t1.id, klaar: true }).fout, 'nie_toegelaat', 'bord mag niks verander nie');
   assert(!tb.call('mense').mense.some(w => w.id === 'bord'), 'bord nie op aanmeldskerm nie');
   assert(tb.call('skuif', { sleutel: jacoKey, id: t1.id, datum: '2099-01-01' }).ok);
