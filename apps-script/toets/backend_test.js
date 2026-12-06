@@ -151,6 +151,14 @@ wk.__x.opstel(); assert.strictEqual(rows(wkSS, 'Produkte').length, 66); assert.s
   const maandSom = rows(tbSS, 'Winkel').filter(r => r.werker_id === 'happy' && String(r.datum instanceof Date ? r.datum.toISOString() : r.datum).slice(0, 7) === today.slice(0, 7)).reduce((a, r) => a + Number(r.bedrag), 0);
   assert(mv.ok && mv.sterre_maand === 2 && mv.winkel_totaal === maandSom && mv.goed.length >= 1, 'maandverslag');
   assert.strictEqual(tb.call('maandverslag', { sleutel: heidiKey, werker_id: 'happy', maand: today.slice(0, 7) }).fout, 'nie_toegelaat');
+  assert.strictEqual(tb.call('instellings', { sleutel: heidiKey, krediet_rand: 5 }).fout, 'nie_toegelaat');
+  assert(tb.call('instellings', { sleutel: jacoKey, krediet_rand: '12,50', span_beloning: 'Braai Vrydag' }).ok);
+  const js = tb.call('sinkroniseer', { sleutel: jacoKey });
+  assert(js.instellings.krediet_rand === 12.5 && js.instellings.span_beloning === 'Braai Vrydag' && js.span.beloning === 'Braai Vrydag');
+  assert.strictEqual(tb.call('sinkroniseer', { sleutel: happyKey }).gam.happy.rand_maand, 25, '2 sterre x R12,50');
+  assert.strictEqual(tb.call('instellings', { sleutel: jacoKey, krediet_rand: -3 }).fout, 'verkeerde_bedrag');
+  assert(!('instellings' in tb.call('sinkroniseer', { sleutel: heidiKey })) || tb.call('sinkroniseer', { sleutel: heidiKey }).instellings === undefined);
+  assert.strictEqual(JSON.stringify(rows(tbSS, 'Winkel')), winkelVoor, 'Winkel-tab steeds onaangeraak');
   console.log('Speletjie en maandverslag: reg (winkel onaangeraak)');
 }
 console.log('doGet', wk.__x.doGet ? '' : '');

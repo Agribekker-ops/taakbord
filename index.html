@@ -485,9 +485,9 @@ function drawSheet(){
 function renderAdmin(){
   const nP=D.boodskappe.filter(m=>m.soort!=='vra'&&m.status==='nuut').length,nA=D.boodskappe.filter(m=>m.soort==='vra'&&m.status==='nuut').length;
   const late=D.take.filter(x=>!x.klaar&&x.datum<TODAY).length;
-  if(!isAdmin()&&(tab==='vrae'||tab==='werkers'||tab==='verslag'))tab='maand';if(!seesProbs()&&tab==='veld')tab='maand';
+  if(!isAdmin()&&(tab==='vrae'||tab==='werkers'||tab==='verslag'||tab==='spel'))tab='maand';if(!seesProbs()&&tab==='veld')tab='maand';
   const nJ=(D.notas||[]).filter(n=>n.vir==='jaco'&&!seenBy(n,me.id)).length;
-  const T2=[['maand','Maand'],['oop','Oop take',late],['kn','Kennisgewings en notas',isAdmin()?nJ:0]].concat(seesProbs()?[['veld','Uit die veld',nP]]:[]).concat(isAdmin()?[['vrae','Vrae (geld en verlof)',nA],['werkers','Werkers'],['verslag','Maandverslag']]:[]);
+  const T2=[['maand','Maand'],['oop','Oop take',late],['kn','Kennisgewings en notas',isAdmin()?nJ:0]].concat(seesProbs()?[['veld','Uit die veld',nP]]:[]).concat(isAdmin()?[['vrae','Vrae (geld en verlof)',nA],['werkers','Werkers'],['verslag','Maandverslag'],['spel','Sterre en dam']]:[]);
   $('tabs').innerHTML=T2.map(([k,l,c])=>`<button class="btn ${tab===k?'on':''}" data-tab="${k}">${l}${c?`<span class="badge">${c}</span>`:''}</button>`).join('');
   const P=$('pane');
   if(tab==='maand'){
@@ -527,6 +527,7 @@ function renderAdmin(){
   if(tab==='veld'){const l=D.boodskappe.filter(m=>m.soort!=='vra').slice().reverse();P.innerHTML=`<p class="note">Rooi = probleem, groen = iets goeds gedoen. Wie dit sien, kies jy onder Werkers.</p><div class="board">${l.map(m=>thread(m,true)).join('')||'<p class="note">Niks nie.</p>'}</div>`}
   if(tab==='vrae'){const l=D.boodskappe.filter(m=>m.soort==='vra').slice().reverse();P.innerHTML=`<p class="note">Net jy sien hierdie vrae.</p><div class="board">${l.map(m=>thread(m,true)).join('')||'<p class="note">Geen vrae nie.</p>'}</div>`}
   if(tab==='verslag'){renderReportPick(P)}
+  if(tab==='spel'){renderGameSettings(P)}
   if(tab==='werkers'){
     P.innerHTML=`<div class="panel" style="max-width:720px"><div class="list">${D.mense.map(w=>`<div class="li" style="flex-wrap:wrap;opacity:${w.aktief===false?.5:1}">${dot(w,40)}<div class="grow"><strong>${esc(w.naam)}</strong><div class="note">PIN ${esc(w.pin||'')}</div></div>
       ${w.rol==='admin'?'<span class="note">Admin · sien alles</span>':`<select data-role="${esc(w.id)}" style="width:auto;min-height:44px"><option value="werker" ${w.rol==='werker'?'selected':''}>Werker</option><option value="bestuur" ${w.rol==='bestuur'?'selected':''}>Bestuur</option></select><label class="tick"><input type="checkbox" data-probs="${esc(w.id)}" ${w.sien_probleme?'checked':''}> Sien probleme</label>`}
@@ -831,6 +832,23 @@ document.addEventListener('click',async e=>{
     try{const j=await api('maandverslag',{werker_id:rpW,maand:rpM});if(!j.ok)throw new Error(j.fout);rpData=j;status('');render()}catch(x){status('Kon nie die verslag maak nie: '+x.message)}return}
   if(b.id==='rp-print'){window.print();return}
 });
+
+
+/* ---------- Admin: krediet se randwaarde en die span se beloning ---------- */
+function renderGameSettings(P){
+  const I=D.instellings||{krediet_rand:0,span_beloning:''},inp='min-height:52px;font-size:20px;padding:0 12px;border-radius:12px;border:2px solid var(--line);background:var(--card);width:100%';
+  const g=D.gam||{},rand=Number(I.krediet_rand)||0;
+  P.innerHTML=`<div class="panel" style="max-width:720px;display:grid;gap:14px">
+    <label style="display:grid;gap:6px;font-weight:700;font-size:18px">⭐ Een ster (krediet) is werd, in rand
+      <input id="gs-rand" type="number" inputmode="decimal" min="0" max="1000" step="0.5" value="${rand}" style="${inp}"><span class="note" style="font-weight:400">0 = nog nie besluit nie; die werkers sien dan net sterre, nie rand nie.</span></label>
+    <label style="display:grid;gap:6px;font-weight:700;font-size:18px">💧 Span se beloning as die dam vol is (100% vir die week)
+      <input id="gs-bel" type="text" maxlength="80" value="${esc(I.span_beloning||'')}" placeholder="Braai Vrydag" style="${inp}"></label>
+    <button class="btn ok" id="gs-save" style="min-height:56px;font-size:20px">Stoor</button>
+    <p class="note">Krediete raak nooit die winkel se rekeninge of totale nie.</p></div>
+    <div class="panel" style="max-width:720px;margin-top:14px"><strong style="font-size:18px">Sterre hierdie maand</strong><div class="list">${crew().slice().sort((a,b)=>String(a.naam).localeCompare(String(b.naam))).map(w=>{const x=g[w.id]||{};return `<div class="li">${dot(w,36)}<div class="grow"><strong>${esc(w.naam)}</strong></div><span style="font-weight:700">⭐ ${x.sterre_maand||0}${rand?` · R${Math.round((x.sterre_maand||0)*rand*100)/100}`:''}</span></div>`}).join('')}</div></div>`;
+  $('gs-save').onclick=async()=>{const v=$('gs-rand').value.trim();if(v===''||isNaN(Number(v))||Number(v)<0){status('Tik \'n bedrag (0 of meer).');return}
+    const ok=await send('instellings',{krediet_rand:Number(v),span_beloning:$('gs-bel').value.trim()},'Gestoor.');if(ok)flash(true)};
+}
 
 /* ---------- Begin ---------- */
 (async()=>{

@@ -1,5 +1,5 @@
 /**
- * Agri Bekker Taakbord (v10) – die brug tussen die app en hierdie Google Sheet.
+ * Agri Bekker Taakbord (v11) – die brug tussen die app en hierdie Google Sheet.
  * Plak hierdie hele lêer in Extensions › Apps Script (vervang alles wat daar staan).
  * Kies dan bo-aan die funksie "opstel" en druk Run (een keer).
  * Daarna: Deploy › New deployment › Web app › Execute as: Me › Who has access: Anyone.
@@ -71,6 +71,7 @@ function doPost(e) {
       case 'taak_weg':     out = delTask_(me, req); break;
       case 'skuif':        out = moveTask_(me, req); break;
       case 'ster':         out = giveStar_(me, req); break;
+      case 'instellings':  out = saveSettings_(me, req); break;
       case 'maandverslag': out = monthReport_(me, req); break;
       case 'werker':       out = saveWorker_(me, req); break;
       case 'kennis_by':    out = addNotice_(me, req); break;
@@ -149,7 +150,8 @@ function sync_(me, req) {
   const gamAll = gam_(crewIds, today), gam = {};
   (boss ? crewIds : [me.id]).forEach(id => { if (gamAll.wie[id]) gam[id] = gamAll.wie[id]; });
   if (!isAdmin_(me)) Object.keys(gam).forEach(id => { if (id !== me.id) { delete gam[id].krediet_rand; delete gam[id].rand_maand; } });
-  return { ok: true, ek: pub_(me), vandag: today, winkel_vanaf: winkelVanaf, week_van: wma, week_tot: wso, week, gam, span: gamAll.span, take, boodskappe: bs.slice(-300), antwoorde: ant, winkel, mense, kennis, notas,
+  const instellings = isAdmin_(me) ? { krediet_rand: Number(instelling_('krediet_rand', 0)) || 0, span_beloning: String(instelling_('span_beloning', 'Braai vir die span')) } : undefined;
+  return { ok: true, ek: pub_(me), vandag: today, winkel_vanaf: winkelVanaf, week_van: wma, week_tot: wso, week, gam, span: gamAll.span, instellings, take, boodskappe: bs.slice(-300), antwoorde: ant, winkel, mense, kennis, notas,
     gesien: gesien.filter(g => ids2[g.item_id] && (boss || g.werker_id === me.id)) };
 }
 
@@ -235,6 +237,21 @@ function instelling_(k, def) {
   if (!sh) return def;
   const r = rows_('Instellings').find(x => x.sleutel === k);
   return r && r.waarde !== '' ? r.waarde : def;
+}
+// Jaco verander die krediet se randwaarde en die span se beloning in die app (net admin).
+function saveSettings_(me, req) {
+  if (!isAdmin_(me)) return { ok: false, fout: 'nie_toegelaat' };
+  const sh = instellingsTab_(), set = (k, v) => {
+    const r = findRow_(sh, k);
+    if (r) sh.getRange(r, 2).setValue(v); else sh.appendRow([k, v, '']);
+  };
+  if ('krediet_rand' in req) {
+    const v = Number(String(req.krediet_rand).replace(',', '.'));
+    if (!(v >= 0 && v <= 1000)) return { ok: false, fout: 'verkeerde_bedrag' };
+    set('krediet_rand', Math.round(v * 100) / 100);
+  }
+  if ('span_beloning' in req) set('span_beloning', String(req.span_beloning || '').slice(0, 80));
+  return { ok: true };
 }
 // Net Jaco (admin) gee sterre vir 'Iets goeds gedoen'. 1 ster = 1 krediet. Raak nooit die winkel nie.
 function giveStar_(me, req) {
