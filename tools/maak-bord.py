@@ -16,7 +16,8 @@ html = re.sub(r"ls\.(get|set)\('tb-", r"ls.\1('bd-", html)
 html = html.replace('<title>Agri Bekker Taakbord</title>', '<title>Agri Bekker Bord</title>')
 html = html.replace("status('Die QR-kode werk nie meer nie. Vra Jaco vir \\'n nuwe een.')", "status('Die bord se skakel werk nie meer nie. Vra Jaco vir \\'n nuwe een.')")
 assert "'tb-" not in html, 'ou sleutel oor'
-html = html.replace('<!-- bord -->', '')
+html = html.replace('<script src="config.js"></script>', '<script>window.IS_BORD=true</script><script src="config.js"></script>', 1)
+assert 'window.IS_BORD=true' in html
 (dst / 'index.html').write_text('<!-- GEBOU deur taakbord/tools/maak-bord.py: moenie hierdie lêer met die hand verander nie -->\n' + html, encoding='utf-8')
 shutil.copy(src / 'config.js', dst / 'config.js')
 v = re.search(r"taakbord-v(\d+)", (src / 'sw.js').read_text()).group(1)
