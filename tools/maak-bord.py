@@ -20,6 +20,7 @@ html = html.replace('<script src="config.js"></script>', '<script>window.IS_BORD
 assert 'window.IS_BORD=true' in html
 (dst / 'index.html').write_text('<!-- GEBOU deur taakbord/tools/maak-bord.py: moenie hierdie lêer met die hand verander nie -->\n' + html, encoding='utf-8')
 shutil.copy(src / 'config.js', dst / 'config.js')
+shutil.copy(src / 'jsqr.min.js', dst / 'jsqr.min.js')
 v = re.search(r"taakbord-v(\d+)", (src / 'sw.js').read_text()).group(1)
 sw = (src / 'sw.js').read_text(encoding='utf-8').replace('taakbord-v' + v, 'bord-v' + v).replace("startsWith('taakbord-')", "startsWith('bord-')")
 (dst / 'sw.js').write_text(sw, encoding='utf-8')
