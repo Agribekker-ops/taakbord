@@ -6,11 +6,11 @@ Hierdie repo is die enigste ware bron van die kode vir albei apps. Lees dit eers
 
 | | Taakbord | Winkel |
 |---|---|---|
-| Skerm (GitHub Pages) | https://agribekker-ops.github.io/taakbord/ | Toonbank: https://agribekker-ops.github.io/taakbord/winkel/ · Back office: https://agribekker-ops.github.io/taakbord/winkel/bo/ |
-| Lêers in hierdie repo | `index.html`, `sw.js`, `config.js`, `manifest.json` | `winkel/` (en `winkel/bo/`) |
+| Skerm (GitHub Pages) | https://agribekker-ops.github.io/taakbord/ | Toonbank: https://agribekker-ops.github.io/winkel/toonbank/ · Back office: https://agribekker-ops.github.io/winkel/backoffice/ |
+| Lêers | Hierdie repo: `index.html`, `sw.js`, `config.js`, `manifest.json` | Aparte repo **Agribekker-ops/winkel**: `toonbank/`, `backoffice/` (die ou `taakbord/winkel/` stuur net deur) |
 | Google Sheet | "Agri Bekker Taakbord" `1ZZEZan324-bYMvf-8-5a2IB4lvH_Cg3G4XpzCVgztBQ` | "Agri Bekker Winkel" `1oH5HVVN1H7K9tDCEIHBy5WVeuvtmQmUuuo76YwKG29w` |
 | Apps Script (gebind aan die Sheet) | `apps-script/taakbord/Code.gs` | `apps-script/winkel/Code.gs` |
-| Web app-URL | `.../AKfycbyFc_2Af9BRA0y9itf4SVnZj2awGXZR5vNaONwdyri8pGrcCz7hRA-VHDBM4K9IooUXXg/exec` (in `config.js`) | `.../AKfycbx7TpdfYwHO4ZdS74NO42fFxpalX6pDTz4KHGcsHAx5z4SLSqfCxeePRbYrkIICHFyt/exec` (in `winkel/config.js`) |
+| Web app-URL | `.../AKfycbyFc_2Af9BRA0y9itf4SVnZj2awGXZR5vNaONwdyri8pGrcCz7hRA-VHDBM4K9IooUXXg/exec` (in `config.js`) | `.../AKfycbx7TpdfYwHO4ZdS74NO42fFxpalX6pDTz4KHGcsHAx5z4SLSqfCxeePRbYrkIICHFyt/exec` (in die winkel-repo se `toonbank/config.js` en `backoffice/config.js`) |
 
 Albei Sheets en scripts behoort aan ajsbekker@gmail.com. Die app stuur POST met JSON, met Content-Type text/plain.
 
@@ -27,9 +27,10 @@ Die winkel-script maak die taakbord se Sheet oop met `SpreadsheetApp.openById`. 
 
 1. **Apps Script:** Jaco plak die hele `Code.gs` in die regte script en kies **Deploy › Manage deployments › potlood › Version: New version › Deploy**. Die URL bly dan dieselfde. Claude kan nie by script.google.com nie.
 2. **Skerms:** commit en push na `main`; GitHub Pages werk dit self by.
-3. Verander jy `winkel/index.html`, draai dan `python3 tools/maak-bo.py` sodat die back office-bladsy saam verander.
-4. Verander jy `sw.js` of `winkel/sw.js`, verhoog dan die cache-naam (`taakbord-vN` of `winkel-vN`). Elke sw maak net sy eie caches skoon.
-5. **Toets eers:** `node apps-script/toets/backend_test.js` draai albei Code.gs-lêers teen 'n nagemaakte Sheet.
+3. Winkel-skerm: wysig in die winkel-repo net `toonbank/index.html` en draai dan `python3 tools/maak-backoffice.py`.
+4. Verander jy 'n `sw.js`, verhoog dan die cache-naam (`taakbord-vN`, `winkel-toonbank-vN`, `winkel-backoffice-vN`). Elke sw maak net sy eie caches skoon.
+5. Hou die apps se adresse langs mekaar, nie binne mekaar nie, anders neem die een app die ander se skakels oor en kan dit nie as 'n eie ikoon geïnstalleer word nie.
+6. **Toets eers:** `node apps-script/toets/backend_test.js` draai albei Code.gs-lêers teen 'n nagemaakte Sheet.
 
 ## Reëls
 
