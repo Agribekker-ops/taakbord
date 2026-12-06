@@ -35,6 +35,15 @@ Die winkel-script maak die taakbord se Sheet oop met `SpreadsheetApp.openById`. 
 5. Hou die apps se adresse langs mekaar, nie binne mekaar nie, anders neem die een app die ander se skakels oor en kan dit nie as 'n eie ikoon geïnstalleer word nie.
 6. **Toets eers:** `node apps-script/toets/backend_test.js` draai albei Code.gs-lêers teen 'n nagemaakte Sheet.
 
+## Rugsteun ná elke groot verandering
+
+Jaco wil ná elke groot verandering 'n nuwe rugsteun hê. Doen dit sonder om te vra, sodra die verandering gepush is:
+
+1. Haal die nuutste van al drie repos (taakbord, bord, winkel) en pak elkeen met `git archive` in een zip: `Agri Bekker apps rugsteun JJJJ-MM-DD.zip` (gidse `taakbord/`, `bord/`, `winkel/`, plus `WEERGAWES.txt` met elke repo se commit).
+2. Laai die zip met Google Drive `create_file` (contentMimeType `application/zip`, disableConversionToGoogleType `true`) op na die Drive-gids **"Agri Bekker apps rugsteun"** (`1KyrIR5LYBqJu-ieP5M624LQ5STlnmJqq`). Vee ou zips nie uit nie.
+3. Waar jy kan push, maak ook 'n branch `rugsteun-JJJJ-MM-DD` op die nuwe weergawe (tags word deur die proxy geweier).
+4. Sê vir Jaco in een reël dat die rugsteun gemaak is.
+
 ## Reëls
 
 - Die taakbord se bestaande aksies moet altyd onveranderd bly werk.
