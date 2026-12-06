@@ -1,0 +1,563 @@
+<!doctype html>
+<html lang="af">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2f6b3a">
+<title>Agri Bekker Taakbord</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<script src="config.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<style>
+html{-webkit-text-size-adjust:100%}[hidden]{display:none!important}img{max-width:100%}
+
+/* VOICE everyday working tool for a farm crew with weak reading
+   IDEA the magnet whiteboard in the workshop: a face per worker, a picture per job
+   PICTURE the board itself, big pictogram cards per worker, ticked off live
+   COLOUR whiteboard white, veld green lead, ochre for open work, red for urgent
+   TYPE Atkinson Hyperlegible for everything (built for low-vision readers)
+   LAYOUT laptop: worker columns side by side; phone: pick your face, then one column of big cards */
+:root{color-scheme:light dark;--bg:light-dark(#f7f6f1,#141712);--card:light-dark(#ffffff,#1e231c);--ink:light-dark(#1b1f18,#eef0ea);--mute:light-dark(#5d6656,#a7b0a0);--line:light-dark(#dcdcd2,#323a2f);--green:light-dark(#2f6b3a,#5fae6c);--greenbg:light-dark(#e3f0e2,#1f3322);--ochre:#d99a1e;--red:#c8372d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.45 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:20px 48px;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px));max-width:1320px;margin:0 auto}
+header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;margin-bottom:16px}
+h1{font-size:clamp(28px,5vw,40px);line-height:1.05;letter-spacing:-.02em;margin:0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select,input{font:inherit;color:inherit}
+.btn{min-height:48px;padding:0 18px;border-radius:12px;border:2px solid var(--line);background:var(--card);cursor:pointer;font-weight:700}
+.btn:focus-visible,.face:focus-visible,.ico:focus-visible{outline:3px solid var(--ochre);outline-offset:2px}
+.btn.on{background:var(--green);border-color:var(--green);color:#fff}
+.date{font-weight:700;font-size:20px;min-width:9em;text-align:center}
+.faces{display:flex;gap:12px;overflow-x:auto;padding:6px 2px 12px;scroll-snap-type:x mandatory}
+.face{flex:0 0 auto;scroll-snap-align:start;display:grid;justify-items:center;gap:6px;background:none;border:0;cursor:pointer;padding:4px;font-weight:700}
+.face .dot{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;font-size:26px;color:#fff;border:4px solid transparent}
+.face.on .dot{border-color:var(--ink)}
+.face small{font-size:12px;color:var(--mute);font-weight:400}
+.board{display:grid;gap:18px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+.col h2{display:flex;align-items:center;gap:10px;font-size:22px;margin:0 0 10px}
+.col h2 .dot{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:16px}
+.cards{display:grid;gap:12px}
+.card{background:var(--card);border:2px solid var(--line);border-left:10px solid var(--ochre);border-radius:16px;padding:12px;display:grid;grid-template-columns:88px 1fr;gap:12px;align-items:start}
+.card.urgent{border-left-color:var(--red)}
+.card.done{border-left-color:var(--green);background:var(--greenbg)}
+.pic{width:88px;height:88px;border-radius:14px;background:var(--green);display:grid;place-items:center;position:relative}
+.card.urgent .pic{background:var(--red)}
+.pic svg{width:66px;height:66px}
+.card.done .pic::after{content:"";position:absolute;inset:0;border-radius:14px;background:rgba(47,107,58,.55) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/62% no-repeat}
+.cat{font-size:13px;color:var(--mute);font-weight:700}
+.what{font-size:19px;font-weight:700;line-height:1.25;margin:2px 0}
+.where{font-size:15px;color:var(--mute)}
+.acts{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
+.acts .btn{flex:1 1 auto}
+.ok{background:var(--green);border-color:var(--green);color:#fff;font-size:18px}
+.card.done .ok{background:var(--card);color:var(--ink);border-color:var(--line)}
+.photo{grid-column:1/-1;width:100%;max-height:220px;object-fit:cover;border-radius:12px}
+.empty{border:2px dashed var(--line);border-radius:16px;padding:24px;color:var(--mute);text-align:center}
+.panel{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:16px;display:grid;gap:14px}
+.two{display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.two{grid-template-columns:minmax(0,420px) minmax(0,1fr)}}
+label{display:grid;gap:4px;font-weight:700;font-size:15px}
+input[type=text],input[type=date],select{min-height:48px;border:2px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg);font-size:16px;width:100%}
+.icons{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px}
+.ico{border:3px solid transparent;background:var(--green);border-radius:12px;padding:6px 4px;display:grid;justify-items:center;gap:2px;color:#fff;font-size:12px;font-weight:700;cursor:pointer}
+.ico svg{width:44px;height:44px}
+.ico.on{border-color:var(--ochre);box-shadow:0 0 0 2px var(--ochre)}
+.list{display:grid;gap:8px}
+.li{display:flex;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding-bottom:8px}
+.li .pic{width:44px;height:44px;border-radius:10px}.li .pic svg{width:32px;height:32px}
+.li .grow{flex:1}
+.x{min-height:40px;padding:0 12px;border-radius:10px;border:2px solid var(--line);background:none;cursor:pointer}
+.note{font-size:14px;color:var(--mute)}
+.bar{height:12px;border-radius:6px;background:var(--line);overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--green)}
+.status{font-size:14px;color:var(--mute);min-height:1.4em}
+@media(max-width:600px){.date{min-width:7em;font-size:18px}.card{grid-template-columns:72px 1fr}.pic{width:72px;height:72px}.pic svg{width:54px;height:54px}}
+
+
+.big3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:4px 0 16px}
+.big3.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.bigbtn{min-height:96px;border-radius:16px;border:0;color:#fff;font-weight:700;font-size:16px;line-height:1.2;display:grid;place-items:center;gap:4px;cursor:pointer;padding:8px;text-align:center}
+.bigbtn svg{width:36px;height:36px}
+.b-prob{background:var(--red)}.b-good{background:var(--green)}.b-ask{background:#1f5f8b}
+.shopbar{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;border-radius:14px;border:2px solid var(--line);background:var(--card);padding:8px 14px;cursor:pointer;margin-bottom:12px;text-align:left}
+.shopbar svg{width:34px;height:34px;flex:0 0 auto}
+.shopbar b{font-size:22px;margin-left:auto;white-space:nowrap}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;align-items:end;z-index:5}
+.sheet>div{background:var(--bg);border-radius:20px 20px 0 0;padding:18px max(16px,env(safe-area-inset-left,0px)) calc(18px + env(safe-area-inset-bottom,0px));max-height:92vh;overflow:auto;display:grid;gap:12px;max-width:640px;width:100%;margin:0 auto}
+.mic{width:120px;height:120px;border-radius:50%;border:0;background:var(--red);color:#fff;font-size:15px;font-weight:700;justify-self:center;display:grid;place-items:center;cursor:pointer}
+.mic.small{width:84px;height:84px;font-size:13px;justify-self:start}
+.mic.rec{animation:pulse 1s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 14px rgba(200,55,45,.25)}}
+@media (prefers-reduced-motion:reduce){.mic.rec{animation:none}}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:48px;padding:0 16px;border-radius:24px;border:2px solid var(--line);background:var(--card);font-weight:700;cursor:pointer}
+.chip.on{background:#1f5f8b;border-color:#1f5f8b;color:#fff}
+.voice{display:inline-flex;align-items:center;gap:8px;border:2px solid var(--line);border-radius:24px;padding:8px 16px;background:var(--card);font-weight:700;cursor:pointer;min-height:44px}
+.media{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}
+.media .voice{flex:1 1 auto;justify-content:center}
+.thumb{grid-column:1/-1;height:130px;border-radius:12px;background:repeating-linear-gradient(45deg,#7d8c6b,#7d8c6b 10px,#8d9b7a 10px,#8d9b7a 20px);display:grid;place-items:center;color:#fff;font-weight:700}
+.vid{height:200px;border-radius:12px;background:#111;color:#fff;display:grid;place-items:center;font-size:40px}
+.tabs{display:flex;gap:8px;overflow-x:auto;margin-bottom:14px;padding-bottom:4px}
+.tabs .btn{flex:0 0 auto;white-space:nowrap}
+.badge{display:inline-grid;place-items:center;min-width:24px;height:24px;border-radius:12px;background:var(--red);color:#fff;font-size:13px;margin-left:6px;padding:0 6px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.cal .hd{font-size:13px;font-weight:700;color:var(--mute);text-align:center}
+.cell{min-height:78px;border:2px solid var(--line);border-radius:10px;background:var(--card);padding:5px;text-align:left;cursor:pointer;display:grid;align-content:start;gap:4px}
+.cell.sel{border-color:var(--ochre);box-shadow:0 0 0 2px var(--ochre)}
+.cell.today .n{background:var(--green);color:#fff;border-radius:8px;padding:0 6px}
+.cell .n{font-weight:700;justify-self:start}
+.cell .c{font-size:12px;color:var(--mute)}
+.cell.late{background:light-dark(#fbeceb,#3a1f1d)}
+.dots{display:flex;flex-wrap:wrap;gap:3px}.dots i{width:9px;height:9px;border-radius:50%;display:block}
+.dots i.o{outline:2px solid var(--ochre);outline-offset:1px}
+.msg{background:var(--card);border:2px solid var(--line);border-left:10px solid var(--line);border-radius:14px;padding:12px;display:grid;gap:8px}
+.msg.k-prob{border-left-color:var(--red)}.msg.k-good{border-left-color:var(--green)}.msg.k-ask{border-left-color:#1f5f8b}
+.msg .meta{font-size:14px;color:var(--mute)}
+.reply{border-left:6px solid var(--green);padding:8px 10px;background:var(--greenbg);border-radius:8px;display:grid;gap:6px}
+.reply.no{border-left-color:var(--red);background:light-dark(#fbeceb,#3a1f1d)}
+.tick{display:flex;gap:10px;align-items:center;font-weight:700;font-size:15px}
+.tick input{width:26px;height:26px}
+.att{display:flex;gap:8px;flex-wrap:wrap}
+.att .btn.on{background:var(--greenbg);border-color:var(--green)}
+.days{display:grid;gap:6px}
+.dayrow{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:8px 0;font-size:18px}
+.dayrow b{white-space:nowrap}
+@media(max-width:600px){.cell{min-height:58px;padding:3px}.cell .c{display:none}.bigbtn{font-size:14px;min-height:88px}}
+
+audio{width:100%}
+.notice{background:var(--card);border:3px solid var(--ochre);border-radius:16px;padding:12px;display:grid;gap:8px;margin-bottom:10px}
+.notice.seen{opacity:.5;border-color:var(--line);filter:grayscale(.6)}
+.notice .nt{font-size:18px;font-weight:700}
+.ntxt{white-space:pre-wrap;font-size:17px}
+.notecard{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:12px;display:grid;gap:8px}
+.notecard h3{margin:0;font-size:19px}
+.seenlist{display:flex;flex-wrap:wrap;gap:6px}.seenlist span{font-size:13px;padding:3px 8px;border-radius:12px;background:var(--line)}.seenlist span.y{background:var(--greenbg);color:var(--green);font-weight:700}
+.chip.g{background:var(--green);border-color:var(--green);color:#fff}
+.qrcard{display:grid;justify-items:center;gap:10px;text-align:center;padding:16px;border:2px dashed var(--line);border-radius:16px;background:#fff;color:#111}
+.qrcard svg,.qrcard img{width:240px;height:240px}
+.offline{background:var(--ochre);color:#111;border-radius:10px;padding:8px 12px;font-weight:700}
+@media print{body *{visibility:hidden}.qrcard,.qrcard *{visibility:visible}.qrcard{position:absolute;inset:0 auto auto 0;border:0}}
+</style>
+</head>
+<body>
+<div class="band">
+<header>
+  <h1>Taakbord</h1>
+  <div class="row" id="daynav" hidden>
+    <button class="btn" id="prev" aria-label="Vorige dag">◀</button>
+    <div class="date" id="date"></div>
+    <button class="btn" id="next" aria-label="Volgende dag">▶</button>
+    <button class="btn" id="today">Vandag</button>
+  </div>
+  <div class="row">
+    <button class="btn" id="v-work" hidden>Werkers</button>
+    <button class="btn" id="v-admin" hidden>Admin</button>
+    <button class="btn" id="lang">Sesotho</button>
+    <button class="btn" id="out" hidden>Teken uit</button>
+  </div>
+</header>
+<p class="offline" id="offline" hidden></p>
+<p class="status" id="status" aria-live="polite"></p>
+
+<section id="login">
+  <div class="faces" id="l-faces" style="flex-wrap:wrap"></div>
+  <div id="pinbox" hidden style="max-width:340px">
+    <p style="font-weight:700;font-size:20px;margin:8px 0" id="pin-who"></p>
+    <div id="pin-dots" style="font-size:36px;letter-spacing:12px;min-height:48px">○○○○</div>
+    <div id="pad" style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:8px"></div>
+    <p class="note" id="pin-msg"></p>
+  </div>
+</section>
+
+<section id="work" hidden>
+  <div id="notices"></div>
+  <button class="shopbar" id="shopbar"></button>
+  <button class="shopbar" id="notesbar"></button>
+  <div class="big3" id="bigs"></div>
+  <div class="faces" id="faces"></div>
+  <div class="board" id="board"></div>
+  <div id="mine" style="margin-top:22px"></div>
+</section>
+
+<section id="admin" hidden>
+  <div class="tabs" id="tabs"></div>
+  <div id="pane"></div>
+</section>
+</div>
+
+<div class="sheet" id="gate" hidden style="align-items:center;z-index:8"><div id="gatebody"></div></div>
+<div class="sheet" id="sheet" hidden><div id="sheetbody"></div></div>
+<input type="file" id="cam" accept="image/*" capture="environment" hidden>
+<input type="file" id="camv" accept="video/*" capture="environment" hidden>
+<input type="file" id="pick" accept="image/*,video/*,application/pdf" hidden>
+<div id="flash" hidden style="position:fixed;inset:0;z-index:9;display:grid;place-items:center;background:rgba(47,107,58,.92)"><svg viewBox="0 0 24 24" width="180" height="180" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+
+<script>
+{
+const API=(window.TAAKBORD_API||'').trim();
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
+const S='fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"';
+const W='fill="#fff"';
+const ICONS={
+ skape:['Skape','Dinku',`<g ${S}><path d="M16 34c-4 0-6-4-4-7 0-4 4-6 7-4 1-4 6-5 9-3 3-3 8-2 9 2 4-1 7 2 6 6 3 2 2 7-2 8-1 3-5 4-8 2-3 2-7 2-9 0-4 2-8 0-8-4z"/><path d="M45 28c3-1 7 1 7 5s-3 5-6 4"/><path d="M22 41v9M30 42v9M38 41v9"/></g>`],
+ lammers:['Lammers','Dikonyana',`<g ${S}><path d="M20 38c-3 0-5-3-3-6 0-3 3-5 6-3 1-3 5-4 7-2 3-2 7 0 7 3 3 0 5 3 3 6 1 3-2 5-5 4-2 2-5 2-7 0-3 1-7 0-8-2z"/><path d="M40 31c3-1 6 1 6 4s-3 4-5 3"/><path d="M25 42v8M33 42v8"/><path d="M12 18c2-3 6-3 7 0 1-3 5-3 7 0 2 4-7 9-7 9s-9-5-7-9z"/></g>`],
+ beeste:['Beeste','Dikgomo',`<g ${S}><path d="M12 26h30c4 0 6 3 6 6v6H14c-2 0-4-2-4-4v-6c0-1 1-2 2-2z"/><path d="M48 30l6-2c2 0 3 2 2 4l-4 6"/><path d="M50 24c-1-3 1-5 3-5M57 24c1-3-1-5-3-5"/><path d="M16 38v12M24 38v12M36 38v12M44 38v12"/><path d="M10 28c-3 1-4 5-2 8"/></g>`],
+ water:['Water','Metsi',`<g ${S}><path d="M32 8c8 12 14 20 14 28a14 14 0 0 1-28 0c0-8 6-16 14-28z"/><path d="M25 38c0 4 3 7 7 7"/></g>`],
+ draad:['Draad','Terata',`<g ${S}><path d="M14 12v42M50 12v42M14 22h36M14 33h36M14 44h36"/><path d="M24 19l4 6M28 19l-4 6M38 30l4 6M42 30l-4 6M30 41l4 6M34 41l-4 6"/></g>`],
+ hek:['Hek / kamp','Heke',`<g ${S}><path d="M10 14v40M54 14v40M14 20h36v26H14zM14 46l36-26M26 20v26M38 20v26"/></g>`],
+ trekker:['Trekker','Terekere',`<g ${S}><circle cx="20" cy="42" r="10"/><circle cx="20" cy="42" r="3"/><circle cx="48" cy="46" r="6"/><path d="M12 32V18h16l4 14h18l2 8"/><path d="M38 32V22"/></g>`],
+ spuit:['Spuit','Ho fafatsa',`<g ${S}><rect x="20" y="12" width="24" height="20" rx="6"/><path d="M8 38h48M32 32v6"/><path d="M12 44l-2 6M24 44l-2 6M36 44l-2 6M48 44l-2 6"/></g>`],
+ plant:['Plant','Ho jala',`<g ${S}><path d="M32 52V28"/><path d="M32 34c-10 0-16-6-16-14 10 0 16 6 16 14zM32 28c0-8 6-14 16-14 0 8-6 14-16 14z"/><path d="M10 54h44"/></g>`],
+ voer:['Voer','Dijo',`<g ${S}><path d="M14 24h36l-4 28H18z"/><path d="M14 24c4-8 32-8 36 0"/><path d="M24 34h2M32 38h2M40 33h2M28 44h2M37 45h2"/></g>`],
+ soutlek:['Soutlek','Letswai',`<g ${S}><path d="M14 26l18-10 18 10v18L32 54 14 44z"/><path d="M14 26l18 10 18-10M32 36v18"/></g>`],
+ skoonmaak:['Skoonmaak','Ho hloekisa',`<g ${S}><path d="M44 8L30 34"/><path d="M22 32l14 7-6 15c-6-1-14-5-16-10z"/><path d="M20 46l6 3M17 42l6 3"/></g>`],
+ herstel:['Herstel','Ho lokisa',`<g ${S}><path d="M40 10a12 12 0 0 0-12 16L10 44a5 5 0 0 0 8 8l18-18a12 12 0 0 0 16-12l-7 7-7-2-2-7z"/></g>`],
+ dorp:['Dorp / bakkie','Toropong',`<g ${S}><path d="M8 40V28l8-10h16v22M32 26h18l6 8v6"/><circle cx="18" cy="44" r="6"/><circle cx="46" cy="44" r="6"/><path d="M8 40h4M24 40h16M52 40h4"/></g>`],
+ windpomp:['Windpomp','Pompo ya moya',`<g ${S}><path d="M32 30v24M24 54h16M28 54l4-24 4 24"/><circle cx="32" cy="22" r="3"/><path d="M32 19V8M35 22h11M32 25v11M29 22H18"/><path d="M32 8l5 2M46 22l-2 5M32 36l-5-2M18 22l2-5"/></g>`],
+ skeer:['Skeer','Ho kuta',`<g ${S}><circle cx="18" cy="46" r="7"/><circle cx="32" cy="50" r="7"/><path d="M22 41L50 12M28 44L54 20"/></g>`],
+ dip:['Dip','Ho tsetsa',`<g ${S}><path d="M8 34h48l-6 18H14z"/><path d="M14 42c4-3 8 3 12 0s8 3 12 0 8 3 12 0"/><path d="M24 30c-2 0-4-2-3-4 0-2 2-4 4-3 1-2 4-3 6-1 2-2 5-1 6 1 2 0 4 2 3 4"/></g>`],
+ roofdier:['Jakkals / roofdier','Phokojwe',`<g ${S}><path d="M14 14l8 14M50 14l-8 14"/><path d="M22 28c0-6 20-6 20 0l-4 16-6 6-6-6z"/><circle cx="27" cy="34" r="1.5" ${W}/><circle cx="37" cy="34" r="1.5" ${W}/><path d="M30 44h4"/></g>`],
+ dood:['Dooie dier','Phoofolo e shweleng',`<g ${S}><path d="M14 36c-3 0-5-3-3-6 0-3 3-5 6-3 1-3 5-4 7-2 3-2 7 0 7 3 3 0 5 3 3 6 1 3-2 5-5 4-2 2-5 2-7 0-3 1-7 0-8-2z" transform="rotate(180 24 32)"/><path d="M42 18l12 12M54 18L42 30"/><path d="M18 22v-8M26 22v-8"/></g>`],
+ vuur:['Vuur','Mollo',`<g ${S}><path d="M32 54c-10 0-16-7-16-15 0-9 8-13 9-22 6 4 8 9 8 13 2-3 3-5 3-8 6 5 12 11 12 18 0 8-6 14-16 14z"/><path d="M32 54c-4 0-7-3-7-7 0-5 5-7 6-11 4 3 8 6 8 11 0 4-3 7-7 7z"/></g>`],
+ ander:['Ander','Tse ding',`<g ${S}><circle cx="32" cy="32" r="20"/><circle cx="22" cy="32" r="1.5" ${W}/><circle cx="32" cy="32" r="1.5" ${W}/><circle cx="42" cy="32" r="1.5" ${W}/></g>`]
+};
+
+const L=['af','st','en'],LN={af:'Afrikaans',st:'Sesotho',en:'English'};
+const T={
+ af:{today:'Vandag',work:'Werkers',all:'Almal',done:'Klaar',undo:'Nog nie klaar',photo:'Foto',video:'Video',listen:'Luister',none:'Geen take vandag nie',prob:'Probleem gesien',good:'Iets goeds gedoen',ask:'Vra vir Jaco',rec:'Druk en praat',stop:'Stop',send:'Stuur',my:'My boodskappe',wait:'Wag op antwoord',yes:'Ja',no:'Nee',shop:'Winkel hierdie maand',perday:'Winkel per dag',write:'Of skryf (as jy kan)',of:'van',seen:'Gesien',close:'Maak toe',take:'Neem foto',upload:'Laai op',file:'Lêer',notice:'Kennisgewing',seenBtn:'Gesien',notes:'Notas',newNote:'Nuwe nota',noteFor:'Nota vir Jaco'},
+ st:{today:'Kajeno',work:'Basebetsi',all:'Bohle',done:'E phethilwe',undo:'Ha e so phethwe',photo:'Setshwantsho',video:'Video',listen:'Mamela',none:'Ha ho mesebetsi kajeno',prob:'Ke bone bothata',good:'Ke entse ntho e ntle',ask:'Botsa Thabo',rec:'Tobetsa o bue',stop:'Emisa',send:'Romela',my:'Melaetsa ya ka',wait:'E emetse karabo',yes:'E',no:'Tjhe',shop:'Lebenkele kgweding ena',perday:'Lebenkele ka letsatsi',write:'Kapa ngola (haeba o kgona)',of:'ho',seen:'E bonwe',close:'Kwala',take:'Nka setshwantsho',upload:'Kenya',file:'Faele',notice:'Tsebiso',seenBtn:'Ke bone',notes:'Dintlha',newNote:'Ntlha e ntjha',noteFor:'Ntlha ho Thabo'},
+ en:{today:'Today',work:'Workers',all:'All',done:'Done',undo:'Not done yet',photo:'Photo',video:'Video',listen:'Listen',none:'No tasks today',prob:'Problem seen',good:'Something good done',ask:'Ask Jaco',rec:'Press and talk',stop:'Stop',send:'Send',my:'My messages',wait:'Waiting for reply',yes:'Yes',no:'No',shop:'Shop this month',perday:'Shop per day',write:'Or write (if you can)',of:'of',seen:'Seen',close:'Close',take:'Take photo',upload:'Upload',file:'File',notice:'Notice',seenBtn:'Seen',notes:'Notes',newNote:'New note',noteFor:'Note for Jaco'}};
+const ICL={st:{skape:'Dinku',lammers:'Dikonyana',beeste:'Dikgomo',water:'Metsi',draad:'Terata',hek:'Heke',trekker:'Terekere',spuit:'Ho fafatsa',plant:'Ho jala',voer:'Dijo',soutlek:'Letswai',skoonmaak:'Ho hloekisa',herstel:'Ho lokisa',dorp:'Toropong',windpomp:'Pompo ya moya',skeer:'Ho kuta',dip:'Ho tsetsa',roofdier:'Phokojwe',dood:'Phoofolo e shweleng',vuur:'Mollo',ander:'Tse ding'},
+ en:{skape:'Sheep',lammers:'Lambs',beeste:'Cattle',water:'Water',draad:'Fence',hek:'Gate / camp',trekker:'Tractor',spuit:'Spray',plant:'Plant',voer:'Feed',soutlek:'Salt lick',skoonmaak:'Clean',herstel:'Repair',dorp:'Town / bakkie',windpomp:'Windmill',skeer:'Shearing',dip:'Dipping',roofdier:'Jackal / predator',dood:'Dead animal',vuur:'Fire',ander:'Other'}};
+
+let lang=ls.get('tb-lang','af');
+const pad2=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());
+const parse=s=>{const[a,b,c]=String(s).slice(0,10).split('-').map(Number);return new Date(a,b-1,c)};
+const addD=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return ymd(d)};
+const DAYS=['So','Ma','Di','Wo','Do','Vr','Sa'],MON=['Jan','Feb','Mrt','Apr','Mei','Jun','Jul','Aug','Sep','Okt','Nov','Des'],MONL=['Januarie','Februarie','Maart','April','Mei','Junie','Julie','Augustus','September','Oktober','November','Desember'];
+const fmt=s=>{const d=parse(s);return DAYS[d.getDay()]+' '+d.getDate()+' '+MON[d.getMonth()]};
+const R=v=>'R'+Math.round(v).toLocaleString('en-ZA').replace(/,/g,' ');
+let TODAY=ymd(new Date());
+let key=ls.get('tb-k',''),me=null,D={take:[],boodskappe:[],antwoorde:[],winkel:[],mense:[]};
+let day=TODAY,who='all',view='work',tab='maand',iconSel='skape',month=TODAY.slice(0,7);
+let pin='',pickId=null,draft=null,rec=null,recT=null,att={foto:'',video:'',stem:''},mediaCache={},queue=ls.get('tb-q',[]);
+const wk=id=>D.mense.find(w=>w.id===id)||{naam:'?',kleur:'#888'};
+const crew=()=>D.mense.filter(w=>w.rol!=='admin'&&w.aktief!==false);
+const ini=n=>esc((n||'?').trim().charAt(0).toUpperCase());
+const dot=(w,s)=>`<span style="width:${s}px;height:${s}px;border-radius:50%;display:inline-grid;place-items:center;color:#fff;font-weight:700;background:${esc(w.kleur)};flex:0 0 auto;font-size:${Math.round(s*.4)}px">${ini(w.naam)}</span>`;
+const isAdmin=()=>me&&me.rol==='admin',isBoss=()=>me&&me.rol!=='werker',seesProbs=()=>me&&(isAdmin()||me.sien_probleme);
+const status=s=>{$('status').textContent=s||''};
+const t=()=>T[lang];
+const icName=k=>lang==='af'?(ICONS[k]||ICONS.ander)[0]:(ICL[lang][k]||ICL[lang].ander);
+const SVG={probleem:'<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>',goed:'<path d="M7 11v9H4v-9zM7 11l4-8c2 0 3 1 3 3v3h5c1 0 2 1 2 2l-2 7c0 1-1 2-2 2H7"/>',vra:'<path d="M4 5h16v11H9l-5 4z"/><path d="M10 9a2 2 0 1 1 3 1.7c-.7.4-1 .8-1 1.6M12 14.5v.1"/>',cart:'<path d="M3 4h2l2.5 11h11L21 7H7"/><circle cx="9" cy="19" r="1.6"/><circle cx="17" cy="19" r="1.6"/>'};
+const ico=(k,c='#fff')=>`<svg viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SVG[k]}</svg>`;
+
+/* ---------- Praat met die Sheet ---------- */
+async function api(action,body){
+  if(!API)throw new Error('Geen API-adres in config.js nie');
+  const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({action,sleutel:key},body||{}))});
+  const j=await r.json();
+  if(!j.ok&&j.fout==='nie_ingeteken'){key='';ls.set('tb-k','');me=null;render()}
+  return j;
+}
+async function send(action,body,okMsg,big){
+  try{const j=await api(action,body);if(!j.ok)throw new Error(j.fout||'fout');if(okMsg)status(okMsg);if(big)flash(true);await sync();return true}
+  catch(e){if(!navigator.onLine||/fetch|network/i.test(String(e))){queue.push({action,body});if(!ls.set('tb-q',queue)){queue.pop();status('Geen sein en te groot om te onthou. Probeer weer waar daar sein is.');return false}status('Geen sein: dit word gestuur sodra daar sein is.');if(big)flash(false);showOffline();return true}
+    status('Kon nie stuur nie: '+e.message);return false}
+}
+async function flush(){
+  if(!queue.length||!navigator.onLine||!key)return;
+  const q=queue.slice();for(const it of q){try{const j=await api(it.action,it.body);if(j.ok||j.fout!=='nie_ingeteken'){queue.shift();ls.set('tb-q',queue)}}catch(e){break}}
+  showOffline();
+}
+function showOffline(){const o=$('offline');o.hidden=!queue.length&&navigator.onLine;o.textContent=!navigator.onLine?'Geen sein nie. Jy kan aanhou werk; dit stuur later.'+(queue.length?' ('+queue.length+' wag)':''):queue.length+' boodskap(pe) wag om gestuur te word.'}
+let syncing=false;
+async function sync(){
+  if(!key||syncing)return;syncing=true;
+  try{const j=await api('sinkroniseer',{maand:month,dag:day});if(j.ok){me=j.ek;TODAY=j.vandag||TODAY;D=j;ls.set('tb-cache',j);render()}}
+  catch(e){showOffline()}finally{syncing=false}
+}
+async function media(id){
+  if(!id)return '';if(mediaCache[id])return mediaCache[id];
+  const j=await api('media',{id});if(j.ok){mediaCache[id]=j.data;return j.data}return '';
+}
+document.addEventListener('click',e=>{const p=e.target.closest('[data-picplay]');if(!p)return;const btn=p.closest('.card').querySelector('[data-kind=stem]');if(btn)btn.click();else{const a=p.closest('.card').querySelector('audio');if(a){a.currentTime=0;a.play()}}});
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-media]');if(!b)return;e.stopPropagation();
+  const id=b.dataset.media,kind=b.dataset.kind;b.disabled=true;const old=b.innerHTML;b.textContent='…';
+  try{const src=await media(id);if(!src)throw 0;
+    if(kind==='leer'){const bin=atob(src.split(',')[1]),arr=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);const u=URL.createObjectURL(new Blob([arr],{type:src.slice(5,src.indexOf(';'))}));const a=Object.assign(document.createElement('a'),{href:u,target:'_blank',rel:'noopener',className:'voice',textContent:'📄 Maak oop'});b.replaceWith(a);a.click();return}
+    const el=kind==='foto'?Object.assign(document.createElement('img'),{src,alt:'Foto',className:'photo'}):Object.assign(document.createElement(kind==='video'?'video':'audio'),{src,controls:true,autoplay:true});
+    if(kind==='video')el.style.cssText='width:100%;max-height:60vh;border-radius:12px';
+    b.replaceWith(el)}
+  catch(x){b.disabled=false;b.innerHTML=old;status('Kon nie laai nie. Kyk die sein.')}
+},true);
+const mBtn=(id,kind,label)=>id?`<button class="voice" data-media="${esc(id)}" data-kind="${kind}">${kind==='foto'?'📷':kind==='video'?'▶':kind==='leer'?'📄':'🔊'} ${esc(label)}</button>`:'';
+
+const daily=it=>it.geldig==='daagliks'||String(it.id).charAt(0)==='k';
+const seenBy=(it,uid)=>(D.gesien||[]).find(g=>g.item_id===it.id&&g.werker_id===uid&&(daily(it)?g.dag===TODAY:true));
+const forMe=v=>{const l=String(v||'almal').split(',');return l.includes('almal')||l.includes(me.id)};
+const recips=v=>{const l=String(v||'almal').split(',');return l.includes('almal')?crew():crew().filter(w=>l.includes(w.id))};
+function seenRow(it){return `<div class="seenlist">${recips(it.vir).map(w=>{const g=seenBy(it,w.id);return `<span class="${g?'y':''}">${g?'✓ ':''}${esc(w.naam)}${g?' '+esc(g.om.slice(11)):''}</span>`}).join('')}</div>`}
+/* ---------- Skerms ---------- */
+function render(){
+  const T_=t();
+  $('lang').textContent=LN[L[(L.indexOf(lang)+1)%3]];$('out').hidden=!me;$('v-work').hidden=!isBoss();$('v-admin').hidden=!isBoss();
+  $('v-admin').textContent=isAdmin()?'Admin':'Bestuur';
+  $('login').hidden=!!me;$('work').hidden=!me||view!=='work';$('admin').hidden=!me||view!=='admin';
+  $('daynav').hidden=!me||view==='admin';
+  $('v-work').classList.toggle('on',view==='work');$('v-admin').classList.toggle('on',view==='admin');
+  if(!me){renderLogin();return}
+  $('date').textContent=fmt(day);$('today').textContent=T_.today;$('v-work').textContent=T_.work;
+  if(view==='work')renderWork();else renderAdmin();
+}
+async function renderLogin(){
+  if(!API){$('l-faces').innerHTML='<p class="note">Die app is nog nie aan die Sheet gekoppel nie (config.js).</p>';return}
+  if(!$('l-faces').dataset.done){$('l-faces').innerHTML='<p class="note">Laai…</p>';
+    try{const j=await api('mense');$('l-faces').dataset.done=1;$('l-faces').innerHTML=(j.mense||[]).map(w=>`<button class="face" data-pick="${esc(w.id)}" data-name="${esc(w.naam)}">${dot(w,84)}${esc(w.naam)}</button>`).join('')}
+    catch(e){$('l-faces').innerHTML='<p class="note">Geen sein nie. Probeer weer.</p>'}}
+  $('pad').innerHTML=['1','2','3','4','5','6','7','8','9','⌫','0',''].map(k=>k?`<button class="btn" style="min-height:64px;font-size:26px" data-k="${k}">${k}</button>`:'<span></span>').join('');
+}
+function card(x){
+  const T_=t(),ic=ICONS[x.ikoon]||ICONS.ander;
+  return `<div class="card ${x.klaar?'done':''} ${x.dringend&&!x.klaar?'urgent':''}"><div class="pic" ${x.stem?`data-picplay="${esc(x.id)}" role="button" aria-label="${esc(T_.listen)}" style="cursor:pointer"`:''}><svg viewBox="0 0 64 64" aria-hidden="true">${ic[2]}</svg></div>
+   <div><div class="cat">${esc(icName(x.ikoon))}</div><div class="what">${esc(x.wat)}</div>${x.plek?`<div class="where">${esc(x.plek)}</div>`:''}${x.datum<TODAY?`<div class="where" style="color:var(--red);font-weight:700">${fmt(x.datum)}</div>`:''}</div>
+   ${x.foto||x.video||x.stem||x.leer?`<div class="media">${mBtn(x.stem,'stem',T_.listen)}${mBtn(x.foto,'foto',T_.photo)}${mBtn(x.video,'video',T_.video)}${mBtn(x.leer,'leer',T_.file)}</div>`:''}
+   <div class="acts"><button class="btn ok" data-done="${esc(x.id)}">${x.klaar?'↺ '+esc(T_.undo):'✓ '+esc(T_.done)}</button><button class="btn" data-tphoto="${esc(x.id)}">📷 ${esc(T_.photo)}</button></div></div>`;
+}
+function thread(m,admin){
+  const T_=t(),w=wk(m.deur);
+  const reps=D.antwoorde.filter(r=>r.boodskap_id===m.id);
+  const head=m.soort==='vra'?`<strong>${esc(m.tipe)}${m.bedrag?' · '+esc(m.bedrag):''}</strong>`:`<strong>${m.soort==='probleem'?esc(T_.prob):esc(T_.good)}</strong>${m.plek?` <span class="meta">${esc(m.plek)}</span>`:''}`;
+  const rs=reps.map(r=>`<div class="reply ${r.uitspraak==='nee'?'no':''}"><strong>${r.uitspraak==='ja'?'✓ '+esc(T_.yes):r.uitspraak==='nee'?'✕ '+esc(T_.no):esc(wk('jaco').naam||'Jaco')} <span class="meta">${esc(r.om)}</span></strong>${mBtn(r.stem,'stem',T_.listen)}${mBtn(r.leer,'leer',T_.file)}${r.teks?`<div>${esc(r.teks)}</div>`:''}</div>`).join('');
+  const open=m.status==='nuut';
+  return `<div class="msg k-${m.soort==='probleem'?'prob':m.soort==='goed'?'good':'ask'}"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${admin?dot(w,30)+' <strong>'+esc(w.naam)+'</strong>':''} ${head} <span class="meta">${esc(m.om)}</span></div>
+   <div class="media">${mBtn(m.stem,'stem',T_.listen)}${mBtn(m.foto,'foto',T_.photo)}${mBtn(m.video,'video',T_.video)}${mBtn(m.leer,'leer',T_.file)}</div>${m.teks?`<div>${esc(m.teks)}</div>`:''}
+   ${rs||(!admin&&m.soort!=='goed'?`<div class="meta">⏳ ${esc(T_.wait)}</div>`:'')}
+   ${admin?`<div class="row">${m.soort==='vra'&&open?`<button class="btn ok" data-verdict="ja" data-m="${esc(m.id)}">✓ Ja</button><button class="btn" style="background:var(--red);border-color:var(--red);color:#fff" data-verdict="nee" data-m="${esc(m.id)}">✕ Nee</button>`:''}<button class="btn" data-reply="${esc(m.id)}">🎤 Antwoord</button>${m.soort!=='vra'?`<button class="btn" data-mtask="${esc(m.id)}">Maak 'n taak</button>`:''}${open&&m.soort!=='vra'?`<button class="btn" data-mdone="${esc(m.id)}">Afgehandel</button>`:''}</div>`:''}</div>`;
+}
+function renderWork(){
+  const T_=t(),boss=isBoss();if(!boss)who=me.id;
+  const kn=(D.kennis||[]).filter(k=>forMe(k.vir)).slice().reverse().slice(0,6);
+  $('notices').innerHTML=kn.map(k=>{const s=seenBy(k,me.id);return `<div class="notice ${s?'seen':''}"><div class="nt">🔔 ${esc(T_.notice)} <span class="meta">${esc(k.om)}</span></div>${k.teks?`<div class="ntxt">${esc(k.teks)}</div>`:''}<div class="media">${mBtn(k.stem,'stem',T_.listen)}${mBtn(k.foto,'foto',T_.photo)}${mBtn(k.leer,'leer',T_.file)}</div>${s?`<div class="meta">✓ ${esc(T_.seen)} ${esc(s.om)}</div>`:`<button class="btn ok" data-seen="${esc(k.id)}" style="font-size:18px">✓ ${esc(T_.seenBtn)}</button>`}</div>`}).join('');
+  const must=kn.filter(k=>!seenBy(k,me.id));
+  if(must.length){const k=must[must.length-1];$('gatebody').innerHTML=`<div style="font-size:28px;font-weight:700">🔔 ${esc(T_.notice)}</div><span class="meta">${esc(k.om)}${k.tot?' · tot '+fmt(k.tot):''}</span>${k.teks?`<div class="ntxt" style="font-size:20px">${esc(k.teks)}</div>`:''}<div class="media">${mBtn(k.stem,'stem',T_.listen)}${mBtn(k.foto,'foto',T_.photo)}${mBtn(k.leer,'leer',T_.file)}</div><button class="btn ok" data-seen="${esc(k.id)}" style="min-height:72px;font-size:22px">✓ ${esc(T_.seenBtn)}</button>`;$('gate').hidden=false}else $('gate').hidden=true;
+  const myNotes=(D.notas||[]).filter(n=>n.deur!==me.id&&(n.vir==='jaco'?isAdmin():forMe(n.vir)));
+  const newN=myNotes.filter(n=>!seenBy(n,me.id)).length;
+  $('notesbar').innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h7"/></svg><span><strong>${esc(T_.notes)}</strong></span><b>${newN?`<span class="badge">${newN}</span>`:'›'}</b>`;
+  const myShop=D.winkel.filter(x=>x.werker_id===me.id),tot=myShop.reduce((a,b)=>a+b.bedrag,0);
+  $('shopbar').hidden=isAdmin();
+  $('shopbar').innerHTML=`${ico('cart','currentColor')}<span><strong>${esc(T_.shop)}</strong><br><span class="note">${MONL[parse(TODAY).getMonth()]}</span></span><b>${R(tot)}</b>`;
+  const bigs=[['probleem',T_.prob,'b-prob'],['goed',T_.good,'b-good']].concat(isAdmin()?[]:[['vra',T_.ask,'b-ask']]);
+  $('bigs').className='big3'+(bigs.length===2?' duo':'');
+  $('bigs').innerHTML=bigs.map(([k,l,c])=>`<button class="bigbtn ${c}" data-open="${k}">${ico(k)}<span>${esc(l)}</span></button>`).join('');
+  const todays=D.take.filter(x=>x.datum===day||(day===TODAY&&!x.klaar&&x.datum<TODAY)).sort((a,b)=>(b.dringend-a.dringend)||(a.datum<b.datum?-1:1));
+  $('faces').hidden=!boss;
+  $('faces').innerHTML=`<button class="face ${who==='all'?'on':''}" data-w="all"><span class="dot" style="background:#5d6656">★</span>${esc(T_.all)}</button>`+crew().map(w=>{const m=todays.filter(x=>x.werker_id===w.id);return `<button class="face ${who===w.id?'on':''}" data-w="${esc(w.id)}"><span class="dot" style="background:${esc(w.kleur)}">${ini(w.naam)}</span>${esc(w.naam)}<small>${m.filter(x=>x.klaar).length} ${T_.of} ${m.length}</small></button>`}).join('');
+  const cols=who==='all'?crew():crew().filter(w=>w.id===who);
+  $('board').innerHTML=cols.map(w=>{const m=todays.filter(x=>x.werker_id===w.id),d=m.filter(x=>x.klaar).length;
+    return `<div class="col"><h2>${dot(w,36)} ${esc(w.naam)}</h2><div class="bar"><i style="width:${m.length?d/m.length*100:0}%"></i></div><div class="cards" style="margin-top:12px">${m.length?m.map(card).join(''):`<div class="empty">${esc(T_.none)}</div>`}</div></div>`}).join('');
+  const mine=D.boodskappe.filter(m=>m.deur===me.id).slice().reverse();
+  $('mine').innerHTML=mine.length?`<h2 style="font-size:22px">${esc(T_.my)}</h2><div class="list">${mine.slice(0,20).map(m=>thread(m,false)).join('')}</div>`:'';
+}
+function openSheet(kind,target,verdict){draft={kind,target,verdict:verdict||'',stem:'',stemLen:0,foto:'',video:'',leer:'',leerNaam:'',type:'Geld / voorskot',vir:['almal'],geldig:'altyd',titel:'',dae:1};drawSheet();$('sheet').hidden=false}
+function drawSheet(){
+  const T_=t(),d=draft;
+  if(d.kind==='shop'){const list=D.winkel.filter(x=>x.werker_id===me.id).slice().sort((a,b)=>a.datum<b.datum?1:-1);$('sheetbody').innerHTML=`<strong style="font-size:22px">${esc(T_.perday)}</strong><div class="days">${list.map(x=>`<div class="dayrow"><span>${fmt(x.datum)}<br><span class="note">${esc(x.items)}</span></span><b>${R(x.bedrag)}</b></div>`).join('')||'<p class="note">—</p>'}</div><div class="dayrow"><strong>${esc(T_.shop)}</strong><b>${R(list.reduce((a,b)=>a+b.bedrag,0))}</b></div><button class="btn" data-close="1">${esc(T_.close)}</button>`;return}
+  if(d.kind==='notas'){const list=(D.notas||[]).filter(n=>n.vir==='jaco'?(isAdmin()||n.deur===me.id):(n.deur===me.id||forMe(n.vir)||isBoss())).slice().reverse();
+    $('sheetbody').innerHTML=`<strong style="font-size:22px">📒 ${esc(T_.notes)}</strong>${list.map(n=>{const s=seenBy(n,me.id),mine=n.deur===me.id;return `<div class="notecard"><h3>${esc(n.titel||(n.vir==='jaco'?T_.noteFor+' · '+wk(n.deur).naam:T_.notes))}</h3><span class="meta">${esc(n.om)}${n.geldig==='daagliks'?' · elke dag':n.geldig==='vandag'?' · net vandag':''}</span>${n.teks?`<div class="ntxt">${esc(n.teks)}</div>`:''}<div class="media">${mBtn(n.stem,'stem',T_.listen)}${mBtn(n.foto,'foto',T_.photo)}${mBtn(n.video,'video',T_.video)}${mBtn(n.leer,'leer',T_.file)}</div>${mine?'':s?`<span class="meta">✓ ${esc(T_.seen)}</span>`:`<button class="btn" data-nseen="${esc(n.id)}" data-daily="${n.geldig==='daagliks'?1:''}">✓ ${esc(T_.seenBtn)}</button>`}</div>`}).join('')||'<p class="note">—</p>'}
+    <button class="btn ok" data-open="nota" style="font-size:18px">➕ ${esc(isBoss()?T_.newNote:T_.noteFor)}</button><button class="btn" data-close="1">${esc(T_.close)}</button>`;return}
+  if(d.kind==='qr'){const w=wk(d.target),url=location.origin+location.pathname+'?k='+encodeURIComponent(w.sleutel||'');let qr='';try{const q=qrcode(0,'M');q.addData(url);q.make();qr=q.createSvgTag({cellSize:6,margin:2,scalable:true})}catch(e){qr='<p>QR kon nie laai nie</p>'}
+    $('sheetbody').innerHTML=`<div class="qrcard">${dot(w,72)}<strong style="font-size:26px">${esc(w.naam)}</strong>${qr}<span>Skandeer met die foon se kamera</span></div><div class="row"><button class="btn ok" id="print" style="flex:1">Druk die kaartjie</button><button class="btn" data-newkey="${esc(w.id)}">Nuwe kode (ou kode werk nie meer nie)</button><button class="btn" data-close="1">${esc(T_.close)}</button></div>`;return}
+  const extra=(d.kind==='kennis'||d.kind==='nota')&&isBoss()?`${d.kind==='nota'?`<label>Titel<input type="text" id="s-title" maxlength="60" value="${esc(d.titel||'')}" placeholder="bv. Lek-mengsel vir die ooie"></label><div class="chips">${[['vandag','Net vandag'],['daagliks','Elke dag'],['altyd','Bly staan']].map(([k,l])=>`<button class="chip ${d.geldig===k?'g':''}" data-geldig="${k}">${l}</button>`).join('')}</div>`:''}
+    ${d.kind==='kennis'?`<div style="font-weight:700;font-size:15px">Hoeveel dae? (hulle moet dit elke dag afklik)</div><div class="chips">${[1,2,3,5,7,14].map(n=>`<button class="chip ${d.dae===n?'g':''}" data-dae="${n}">${n} ${n===1?'dag':'dae'}</button>`).join('')}</div>`:''}
+    <div style="font-weight:700;font-size:15px">Vir wie?</div><div class="chips"><button class="chip ${d.vir.includes('almal')?'g':''}" data-vir="almal">Almal</button>${crew().map(w=>`<button class="chip ${d.vir.includes(w.id)?'g':''}" data-vir="${esc(w.id)}">${esc(w.naam)}</button>`).join('')}</div>`:'';
+  const tl=d.kind==='antwoord'?'Antwoord aan '+esc(wk((D.boodskappe.find(m=>m.id===d.target)||{}).deur).naam):d.kind==='probleem'?esc(T_.prob):d.kind==='goed'?esc(T_.good):d.kind==='kennis'?'🔔 '+esc(T_.notice):d.kind==='nota'?'📒 '+esc(isBoss()?T_.newNote:T_.noteFor):esc(T_.ask);
+  $('sheetbody').innerHTML=`<strong style="font-size:22px">${tl}${d.verdict?' · '+(d.verdict==='ja'?'✓ Ja':'✕ Nee'):''}</strong>
+  ${d.kind==='vra'?`<div class="chips">${['Geld / voorskot','Verlof','Gereedskap','Iets anders'].map(c=>`<button class="chip ${d.type===c?'on':''}" data-type="${c}">${c}</button>`).join('')}</div>${d.type==='Geld / voorskot'?`<label>R<input type="text" id="s-amt" inputmode="numeric"></label>`:''}`:''}
+  ${extra}
+  <button class="mic ${rec?'rec':''}" id="mic">${rec?'■ '+esc(T_.stop)+'<br><span id="mic-s">0</span>s':'🎤<br>'+esc(T_.rec)}</button>
+  ${d.stem&&!rec?`<audio controls src="${d.stem}"></audio><button class="btn" id="delv">✕ Vee stemnota uit</button>`:''}
+  <div class="row"><button class="btn" id="s-photo" style="min-height:64px;font-size:18px;flex:1">📷 ${esc(T_.take)}</button><button class="btn" id="s-up" style="min-height:64px;font-size:18px;flex:1">⬆ ${esc(T_.upload)}</button></div>
+  ${d.foto?`<img src="${d.foto}" class="photo" alt="">`:''}${d.video?`<span class="voice">▶ ${esc(T_.video)} ✓</span>`:''}${d.leer?`<span class="voice">📄 ${esc(d.leerNaam||T_.file)} ✓</span>`:''}
+  <label>${esc(T_.write)}<input type="text" id="s-text" maxlength="140"></label>
+  <div class="row"><button class="btn ok" id="s-send" style="flex:1">${esc(T_.send)}</button><button class="btn" data-close="1" aria-label="Kanselleer">✕</button></div>`;
+}
+function renderAdmin(){
+  const nP=D.boodskappe.filter(m=>m.soort!=='vra'&&m.status==='nuut').length,nA=D.boodskappe.filter(m=>m.soort==='vra'&&m.status==='nuut').length;
+  const late=D.take.filter(x=>!x.klaar&&x.datum<TODAY).length;
+  if(!isAdmin()&&(tab==='vrae'||tab==='werkers'))tab='maand';if(!seesProbs()&&tab==='veld')tab='maand';
+  const nJ=(D.notas||[]).filter(n=>n.vir==='jaco'&&!seenBy(n,me.id)).length;
+  const T2=[['maand','Maand'],['oop','Oop take',late],['kn','Kennisgewings en notas',isAdmin()?nJ:0]].concat(seesProbs()?[['veld','Uit die veld',nP]]:[]).concat(isAdmin()?[['vrae','Vrae (geld en verlof)',nA],['werkers','Werkers']]:[]);
+  $('tabs').innerHTML=T2.map(([k,l,c])=>`<button class="btn ${tab===k?'on':''}" data-tab="${k}">${l}${c?`<span class="badge">${c}</span>`:''}</button>`).join('');
+  const P=$('pane');
+  if(tab==='maand'){
+    const [Y,M]=month.split('-').map(Number),first=new Date(Y,M-1,1),days=new Date(Y,M,0).getDate(),off=(first.getDay()+6)%7;
+    let cells='';for(let i=0;i<off;i++)cells+='<span></span>';
+    for(let d=1;d<=days;d++){const ds=month+'-'+pad2(d),m=D.take.filter(x=>x.datum===ds),o=m.filter(x=>!x.klaar);
+      cells+=`<button class="cell ${ds===day?'sel':''} ${ds===TODAY?'today':''} ${o.length&&ds<TODAY?'late':''}" data-day="${ds}"><span class="n">${d}</span><div class="dots">${m.map(x=>`<i class="${x.klaar?'':'o'}" style="background:${esc(wk(x.werker_id).kleur)}"></i>`).join('')}</div>${m.length?`<span class="c">${m.length-o.length}/${m.length} klaar</span>`:''}</button>`}
+    const dl=D.take.filter(x=>x.datum===day);
+    P.innerHTML=`<div class="two"><div class="panel"><div class="row" style="justify-content:space-between"><button class="btn" data-mon="-1" aria-label="Vorige maand">◀</button><strong style="font-size:20px">${MONL[M-1]} ${Y}</strong><button class="btn" data-mon="1" aria-label="Volgende maand">▶</button></div>
+     <div class="cal">${['Ma','Di','Wo','Do','Vr','Sa','So'].map(h=>`<span class="hd">${h}</span>`).join('')}${cells}</div>
+     <p class="note">Kolletjies = take in die werker se kleur. Omring = nog oop. Rooi dag = oop take wat verby is.</p></div>
+     <div class="panel"><strong style="font-size:20px">${fmt(day)}</strong><div class="list">${dl.length?dl.map(x=>{const ic=ICONS[x.ikoon]||ICONS.ander;return `<div class="li"><div class="pic"><svg viewBox="0 0 64 64">${ic[2]}</svg></div><div class="grow"><strong>${esc(x.wat)}</strong><div class="ntxt">${esc(wk(x.werker_id).naam)}${x.plek?' · '+esc(x.plek):''}${x.foto?' · 📷':''}${x.video?' · ▶':''}${x.stem?' · 🔊':''}${x.leer?' · 📄':''}${x.klaar?' · klaar ✓':''}</div></div><button class="x" data-del="${esc(x.id)}" aria-label="Verwyder">✕</button></div>`}).join(''):'<p class="note">Nog niks vir hierdie dag nie.</p>'}</div>
+     <form id="f-task" style="display:grid;gap:12px"><strong>Nuwe taak</strong>
+      <label>Werker<select id="f-worker">${crew().map(w=>`<option value="${esc(w.id)}">${esc(w.naam)}</option>`).join('')}</select></label>
+      <div class="icons">${Object.entries(ICONS).map(([k,v])=>`<button type="button" class="ico ${k===iconSel?'on':''}" data-ic="${k}"><svg viewBox="0 0 64 64">${v[2]}</svg>${esc(v[0])}</button>`).join('')}</div>
+      <label>Kort beskrywing<input type="text" id="f-what" maxlength="80" placeholder="bv. Tel die skape in kamp 4"></label>
+      <label>Plek<input type="text" id="f-where" maxlength="40"></label>
+      <div><div style="font-weight:700;font-size:15px;margin-bottom:6px">Wys hulle hoe (opsioneel)</div><div class="att"><button type="button" class="btn ${att.foto?'on':''}" data-att="foto">📷 Foto${att.foto?' ✓':''}</button><button type="button" class="btn ${att.video?'on':''}" data-att="video">🎥 Video${att.video?' ✓':''}</button><button type="button" class="btn ${att.stem?'on':''}" data-att="stem">🎤 Stemnota${att.stem?' ✓':''}</button><button type="button" class="btn ${att.leer?'on':''}" data-att="up">⬆ Laai op (foto, video, PDF)${att.leer?' ✓ '+esc(att.leerNaam||''):''}</button></div></div>
+      <label>Herhaal<select id="f-rep"><option value="0">Net hierdie dag</option><option value="wd">Elke weeksdag, res van die maand</option><option value="d">Elke dag, res van die maand</option><option value="w">Elke week op hierdie dag, res van die maand</option></select></label>
+      <label class="tick"><input type="checkbox" id="f-urgent"> Dringend</label>
+      <button class="btn ok" type="submit">Voeg by</button></form></div></div>`;
+  }
+  if(tab==='oop'){
+    const o=D.take.filter(x=>!x.klaar).sort((a,b)=>a.datum<b.datum?-1:1);
+    P.innerHTML=`<div class="board">${crew().map(w=>{const m=o.filter(x=>x.werker_id===w.id);return `<div class="col"><h2>${dot(w,36)} ${esc(w.naam)} <span class="note">${m.length} oop</span></h2><div class="list">${m.map(x=>`<div class="li"><div class="grow"><strong>${esc(x.wat)}</strong><div class="note" style="${x.datum<TODAY?'color:var(--red);font-weight:700':''}">${fmt(x.datum)}${x.datum<TODAY?' · laat':''}${x.plek?' · '+esc(x.plek):''}</div></div><button class="x" data-done="${esc(x.id)}" aria-label="Merk klaar">✓</button></div>`).join('')||'<p class="note">Niks oop nie.</p>'}</div></div>`}).join('')}</div>`;
+  }
+  if(tab==='kn'){
+    const kn=(D.kennis||[]).slice().reverse(),ns=(D.notas||[]).slice().reverse();
+    const jn=ns.filter(n=>n.vir==='jaco'),on=ns.filter(n=>n.vir!=='jaco');
+    P.innerHTML=`<div class="two"><div class="panel"><div class="row" style="justify-content:space-between"><strong style="font-size:20px">🔔 Kennisgewings</strong><button class="btn ok" data-open="kennis">➕ Nuwe kennisgewing</button></div>
+      <p class="note">Verskyn bo-aan by die werkers. Groen name het dit gesien.</p>
+      ${kn.map(k=>`<div class="notecard"><span class="meta">${esc(k.om)}${k.tot?' · loop tot '+fmt(k.tot):''} · gesien vandag:</span>${k.teks?`<div class="ntxt">${esc(k.teks)}</div>`:''}<div class="media">${mBtn(k.stem,'stem','Luister')}${mBtn(k.foto,'foto','Foto')}${mBtn(k.leer,'leer','Lêer')}</div>${seenRow(k)}<button class="x" data-arch="${esc(k.id)}" style="justify-self:start">Verwyder</button></div>`).join('')||'<p class="note">Nog geen kennisgewings nie.</p>'}</div>
+      <div class="panel"><div class="row" style="justify-content:space-between"><strong style="font-size:20px">📒 Notas</strong><button class="btn ok" data-open="nota">➕ Nuwe nota</button></div>
+      ${isAdmin()&&jn.length?`<strong>Notas vir jou van die werkers</strong>${jn.map(n=>`<div class="notecard" style="border-color:${seenBy(n,me.id)?'var(--line)':'var(--ochre)'}"><div>${dot(wk(n.deur),28)} <strong>${esc(wk(n.deur).naam)}</strong> <span class="meta">${esc(n.om)}</span></div>${n.teks?`<div class="ntxt">${esc(n.teks)}</div>`:''}<div class="media">${mBtn(n.stem,'stem','Luister')}${mBtn(n.foto,'foto','Foto')}${mBtn(n.video,'video','Video')}${mBtn(n.leer,'leer','Lêer')}</div>${seenBy(n,me.id)?'<span class="meta">✓ Gesien</span>':`<button class="btn" data-nseen="${esc(n.id)}">✓ Gesien</button>`}</div>`).join('')}<strong>Jou notas vir hulle</strong>`:''}
+      ${on.map(n=>`<div class="notecard"><h3>${esc(n.titel||'Nota')}</h3><span class="meta">${esc(n.om)} · ${n.geldig==='daagliks'?'elke dag':n.geldig==='vandag'?'net vandag':'bly staan'}</span>${n.teks?`<div class="ntxt">${esc(n.teks)}</div>`:''}<div class="media">${mBtn(n.stem,'stem','Luister')}${mBtn(n.foto,'foto','Foto')}${mBtn(n.video,'video','Video')}${mBtn(n.leer,'leer','Lêer')}</div>${seenRow(n)}<button class="x" data-arch="${esc(n.id)}" style="justify-self:start">Verwyder</button></div>`).join('')||'<p class="note">Nog geen notas nie.</p>'}</div></div>`;
+  }
+  if(tab==='veld'){const l=D.boodskappe.filter(m=>m.soort!=='vra').slice().reverse();P.innerHTML=`<p class="note">Rooi = probleem, groen = iets goeds gedoen. Wie dit sien, kies jy onder Werkers.</p><div class="board">${l.map(m=>thread(m,true)).join('')||'<p class="note">Niks nie.</p>'}</div>`}
+  if(tab==='vrae'){const l=D.boodskappe.filter(m=>m.soort==='vra').slice().reverse();P.innerHTML=`<p class="note">Net jy sien hierdie vrae.</p><div class="board">${l.map(m=>thread(m,true)).join('')||'<p class="note">Geen vrae nie.</p>'}</div>`}
+  if(tab==='werkers'){
+    P.innerHTML=`<div class="panel" style="max-width:720px"><div class="list">${D.mense.map(w=>`<div class="li" style="flex-wrap:wrap;opacity:${w.aktief===false?.5:1}">${dot(w,40)}<div class="grow"><strong>${esc(w.naam)}</strong><div class="note">PIN ${esc(w.pin||'')}</div></div>
+      ${w.rol==='admin'?'<span class="note">Admin · sien alles</span>':`<select data-role="${esc(w.id)}" style="width:auto;min-height:44px"><option value="werker" ${w.rol==='werker'?'selected':''}>Werker</option><option value="bestuur" ${w.rol==='bestuur'?'selected':''}>Bestuur</option></select><label class="tick"><input type="checkbox" data-probs="${esc(w.id)}" ${w.sien_probleme?'checked':''}> Sien probleme</label>`}
+      <button class="btn" data-pin="${esc(w.id)}">PIN</button><button class="btn" data-qr="${esc(w.id)}">QR-kaart</button>${w.rol!=='admin'?`<button class="btn" data-active="${esc(w.id)}">${w.aktief===false?'Aktiveer':'Deaktiveer'}</button>`:''}</div>`).join('')}</div>
+      <form class="row" id="f-wk"><input type="text" id="w-name" maxlength="24" placeholder="Naam van nuwe werker" style="flex:1 1 180px"><button class="btn" type="submit">Voeg by</button></form>
+      <p class="note">Geld- en verlofvrae gaan altyd net na jou. Elke werker se QR-kaart teken hom outomaties in.</p></div>`;
+  }
+}
+
+/* ---------- Bevestiging ---------- */
+function flash(ok){const f=$('flash');f.style.background=ok?'rgba(47,107,58,.92)':'rgba(217,154,30,.95)';f.firstElementChild.innerHTML=ok?'<path d="M5 12.5l4.5 4.5L19 7.5"/>':'<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>';f.hidden=false;try{navigator.vibrate&&navigator.vibrate(ok?80:[60,60,60])}catch(e){};setTimeout(()=>f.hidden=true,1100)}
+/* ---------- Opname, foto en video ---------- */
+const toData=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(blob)});
+async function shrink(file){
+  try{const img=await createImageBitmap(file);const k=Math.min(1,1280/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.75)}
+  catch(e){return toData(file)}
+}
+async function startRec(target){
+  try{const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    const type=['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg'].find(x=>window.MediaRecorder&&MediaRecorder.isTypeSupported(x))||'';
+    const chunks=[];rec=new MediaRecorder(stream,type?{mimeType:type,audioBitsPerSecond:24000}:undefined);
+    rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
+    rec.onstop=async()=>{stream.getTracks().forEach(x=>x.stop());clearInterval(recT);const blob=new Blob(chunks,{type:rec.mimeType||'audio/webm'});rec=null;const d=await toData(blob);target(d);};
+    rec.start();let s=0;recT=setInterval(()=>{s++;const el=$('mic-s');if(el)el.textContent=s;if(s>=120&&rec)rec.stop()},1000);return true}
+  catch(e){status('Die mikrofoon werk nie: gee toestemming in die blaaier se instellings.');rec=null;return false}
+}
+let camFor=null;
+$('cam').addEventListener('change',async()=>{const f=$('cam').files[0];$('cam').value='';if(!f||!camFor)return;const d=await shrink(f);const c=camFor;camFor=null;c(d)});
+let pickFor=null;
+$('pick').addEventListener('change',async()=>{const f=$('pick').files[0];$('pick').value='';if(!f||!pickFor)return;
+  const kind=f.type.startsWith('image/')?'foto':f.type.startsWith('video/')?'video':'leer';
+  const max=kind==='video'?25e6:15e6;if(f.size>max){status('Die lêer is te groot (maks '+(max/1e6)+' MB).');return}
+  const d=kind==='foto'?await shrink(f):await toData(f);const c=pickFor;pickFor=null;c(kind,d,f.name)});
+$('camv').addEventListener('change',async()=>{const f=$('camv').files[0];$('camv').value='';if(!f)return;if(f.size>25e6){status('Die video is te groot (meer as 25 MB). Neem \'n korter een.');return}att.video=await toData(f);status('Video bygevoeg.');render()});
+
+/* ---------- Kliks ---------- */
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b||b.dataset.media)return;const B=b.dataset;
+  if(B.pick){pickId=B.pick;pin='';$('pinbox').hidden=false;$('pin-who').textContent=B.name+': PIN';$('pin-dots').textContent='○○○○';$('pin-msg').textContent='';return}
+  if(B.k){if(B.k==='⌫')pin=pin.slice(0,-1);else if(pin.length<4)pin+=B.k;$('pin-dots').textContent='●'.repeat(pin.length)+'○'.repeat(4-pin.length);
+    if(pin.length===4){const p=pin;pin='';try{const j=await api('teken_in',{id:pickId,pin:p});if(j.ok){key=j.sleutel;ls.set('tb-k',key);me=j.ek;view=isAdmin()?'admin':'work';who=isBoss()?'all':me.id;$('pinbox').hidden=true;await sync()}else{$('pin-msg').textContent='✕';$('pin-dots').textContent='○○○○'}}catch(x){$('pin-msg').textContent='Geen sein nie.'}}return}
+  if(B.w){who=B.w;render();return}
+  if(B.done){const x=D.take.find(t=>t.id===B.done);x.klaar=!x.klaar;render();send('klaar',{id:x.id,klaar:x.klaar},'',x.klaar);return}
+  if(B.tphoto){camFor=d=>send('klaar',{id:B.tphoto,klaar:true,foto:d},'Foto gestoor.',true);$('cam').click();return}
+  if(b.id==='shopbar'){openSheet('shop');return}
+  if(B.open){openSheet(B.open);return}
+  if(B.close){if(rec)rec.stop();$('sheet').hidden=true;return}
+  if(b.id==='print'){window.print();return}
+  if(B.type){draft.type=B.type;drawSheet();return}
+  if(B.dae){draft.dae=Number(B.dae);drawSheet();return}
+  if(B.geldig){draft.titel=($('s-title')||{}).value||'';draft.geldig=B.geldig;drawSheet();return}
+  if(B.vir){draft.titel=($('s-title')||{}).value||'';const v=B.vir;if(v==='almal')draft.vir=['almal'];else{draft.vir=draft.vir.filter(x=>x!=='almal'&&x!==v).concat(draft.vir.includes(v)?[]:[v]);if(!draft.vir.length)draft.vir=['almal']}drawSheet();return}
+  if(B.seen){const k=(D.kennis||[]).find(x=>x.id===B.seen);(D.gesien=D.gesien||[]).push({item_id:k.id,werker_id:me.id,om:TODAY+' nou',dag:TODAY});render();send('gesien',{id:k.id,daagliks:true},'',true);return}
+  if(B.nseen){(D.gesien=D.gesien||[]).push({item_id:B.nseen,werker_id:me.id,om:TODAY+' nou',dag:B.daily?TODAY:''});drawSheet();render();send('gesien',{id:B.nseen,daagliks:!!B.daily});return}
+  if(B.arch){if(B.c!=='1'){B.c='1';b.textContent='Seker?';return}send('item_weg',{id:B.arch},'Verwyder.');return}
+  if(b.id==='notesbar'){openSheet('notas');return}
+  if(b.id==='mic'){if(rec){rec.stop();return}if(await startRec(d=>{draft.stem=d;drawSheet()}))drawSheet();return}
+  if(b.id==='delv'){draft.stem='';drawSheet();return}
+  if(b.id==='s-photo'){camFor=d=>{draft.foto=d;drawSheet()};$('cam').click();return}
+  if(b.id==='s-up'){pickFor=(k,d,n)=>{draft[k]=d;if(k==='leer')draft.leerNaam=n;drawSheet()};$('pick').click();return}
+  if(b.id==='s-send'){const txt=($('s-text')||{}).value||'',amt=($('s-amt')||{}).value||'';const d=draft;
+    if(rec){status('Druk eers Stop.');return}
+    if(!d.stem&&!txt.trim()&&!d.foto&&!d.video&&!d.leer&&!d.verdict){status('🎤 / 📷');return}
+    $('sheet').hidden=true;
+    if(d.kind==='kennis'){await send('kennis_by',{teks:txt,stem:d.stem,foto:d.foto,leer:d.leer||d.video,vir:d.vir,dae:d.dae},'Kennisgewing gestuur.',true);return}
+    if(d.kind==='nota'){await send('nota_by',{titel:($('s-title')||{}).value||'',teks:txt,stem:d.stem,foto:d.foto,video:d.video,leer:d.leer,vir:d.vir,geldig:d.geldig},'Nota gestoor.',true);return}
+    if(d.kind==='antwoord')await send('antwoord',{boodskap_id:d.target,uitspraak:d.verdict,stem:d.stem,foto:d.foto,video:d.video,leer:d.leer,teks:txt},'Antwoord gestuur.',true);
+    else await send('boodskap',{soort:d.kind,tipe:d.kind==='vra'?d.type:'',bedrag:amt?'R'+amt.replace(/^R/i,''):'',stem:d.stem,foto:d.foto,video:d.video,leer:d.leer,teks:txt},'✓',true);
+    return}
+  if(B.tab){tab=B.tab;render();return}
+  if(B.day){day=B.day;render();return}
+  if(B.mon){const [Y,M]=month.split('-').map(Number);const d=new Date(Y,M-1+Number(B.mon),1);month=d.getFullYear()+'-'+pad2(d.getMonth()+1);render();sync();return}
+  if(B.ic){iconSel=B.ic;document.querySelectorAll('.ico').forEach(x=>x.classList.toggle('on',x.dataset.ic===iconSel));return}
+  if(B.att==='up'){if(att.leer){att.leer='';att.leerNaam='';render();return}pickFor=(k,d,n)=>{att[k]=d;if(k==='leer')att.leerNaam=n;status((k==='leer'?n:k)+' bygevoeg.');render()};$('pick').click();return}
+  if(B.att){const k=B.att;if(att[k]){att[k]='';render();return}
+    if(k==='foto'){camFor=d=>{att.foto=d;render()};$('cam').click()}
+    if(k==='video')$('camv').click();
+    if(k==='stem'){openSheet('taakstem');$('sheetbody').innerHTML=`<strong style="font-size:22px">Stemnota vir die taak</strong><button class="mic" id="tmic">🎤<br>Druk en praat</button><button class="btn" data-close="1">Kanselleer</button>`}
+    return}
+  if(b.id==='tmic'){if(rec){rec.stop();return}if(await startRec(d=>{att.stem=d;$('sheet').hidden=true;render()})){b.classList.add('rec');b.innerHTML='■ Stop<br><span id="mic-s">0</span>s'}return}
+  if(B.del){if(B.c==='1'){D.take=D.take.filter(t=>t.id!==B.del);render();send('taak_weg',{id:B.del})}else{B.c='1';b.textContent='Seker?'}return}
+  if(B.mdone){send('status',{id:B.mdone,status:'afgehandel'});return}
+  if(B.verdict){openSheet('antwoord',B.m,B.verdict);return}
+  if(B.reply){openSheet('antwoord',B.reply);return}
+  if(B.mtask){const m=D.boodskappe.find(m=>m.id===B.mtask);send('status',{id:m.id,status:'taak gemaak'});att={foto:m.foto||'',video:m.video||'',stem:m.stem||'',leer:m.leer||'',leerNaam:m.leer?'lêer':''};tab='maand';render();$('f-what').value=m.teks||('Kyk na '+wk(m.deur).naam+' se '+(m.soort==='probleem'?'probleem':'werk'));$('f-where').value=m.plek||'';status('Die foto en stemnota gaan saam. Kies die werker en druk Voeg by.');return}
+  if(B.qr){openSheet('qr',B.qr);return}
+  if(B.newkey){if(B.c!=='1'){B.c='1';b.textContent='Seker? Druk weer';return}await send('werker',{werker:{id:B.newkey,nuwe_sleutel:true}},'Nuwe kode gemaak. Druk die nuwe kaartjie.');drawSheet();return}
+  if(B.pin){const w=wk(B.pin);openSheet('pin',w.id);$('sheetbody').innerHTML=`<strong style="font-size:22px">Nuwe PIN vir ${esc(w.naam)}</strong><input type="text" id="newpin" inputmode="numeric" maxlength="4" placeholder="4 syfers"><div class="row"><button class="btn ok" id="savepin" style="flex:1">Stoor</button><button class="btn" data-close="1">✕</button></div>`;return}
+  if(b.id==='savepin'){const p=$('newpin').value.trim();if(!/^\d{4}$/.test(p)){status('Die PIN moet 4 syfers wees.');return}$('sheet').hidden=true;send('werker',{werker:{id:draft.target,pin:p}},'PIN gestoor.');return}
+  if(B.active){const w=wk(B.active);send('werker',{werker:{id:w.id,aktief:w.aktief===false}});return}
+});
+document.addEventListener('change',e=>{
+  const el=e.target;if(el.dataset.probs)send('werker',{werker:{id:el.dataset.probs,sien_probleme:el.checked}},'Gestoor.');
+  if(el.dataset.role)send('werker',{werker:{id:el.dataset.role,rol:el.value}},'Gestoor.');
+});
+document.addEventListener('submit',async e=>{
+  e.preventDefault();
+  if(e.target.id==='f-wk'){const nm=$('w-name').value.trim();if(!nm)return;const cols=['#2d7d7a','#8a6d1a','#4f6d1f','#a8322d','#1f5f8b','#7a3b8f','#b5651d'];await send('werker',{werker:{naam:nm,kleur:cols[D.mense.length%cols.length]}},nm+' bygevoeg. Stel sy PIN of druk sy QR-kaart.');return}
+  if(e.target.id!=='f-task')return;const what=$('f-what').value.trim();if(!what){status('Skryf \'n kort beskrywing.');return}
+  const rep=$('f-rep').value,base={werker_id:$('f-worker').value,ikoon:iconSel,wat:what,plek:$('f-where').value.trim(),dringend:$('f-urgent').checked};
+  const list=[];let d=day;const end=day.slice(0,7);
+  while(d.slice(0,7)===end){const wd=parse(d).getDay();const ok=rep==='0'?d===day:rep==='d'?true:rep==='wd'?wd>0&&wd<6:(wd===parse(day).getDay());if(ok)list.push(Object.assign({datum:d},base));if(rep==='0')break;d=addD(d,1)}
+  const media={foto:att.foto,video:att.video,stem:att.stem,leer:att.leer};att={foto:'',video:'',stem:'',leer:'',leerNaam:''};
+  status('Stoor…');await send('take_by',{take:list,media},list.length+' taak/take bygevoeg.',true);
+});
+$('prev').onclick=()=>{day=addD(day,-1);render();sync()};$('next').onclick=()=>{day=addD(day,1);render();sync()};$('today').onclick=()=>{day=TODAY;render();sync()};
+$('v-work').onclick=()=>{view='work';render()};$('v-admin').onclick=()=>{view='admin';render()};
+$('lang').onclick=()=>{lang=L[(L.indexOf(lang)+1)%3];ls.set('tb-lang',lang);render()};
+$('out').onclick=()=>{$('gate').hidden=true;status('');key='';ls.set('tb-k','');me=null;$('l-faces').dataset.done='';render()};
+window.addEventListener('online',()=>{showOffline();flush().then(sync)});window.addEventListener('offline',showOffline);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){flush().then(sync)}});
+setInterval(()=>{if(!document.hidden){flush().then(sync)}},60000);
+
+/* ---------- Begin ---------- */
+(async()=>{
+  const qp=new URLSearchParams(location.search),qr=qp.get('k');
+  if(qr){history.replaceState(null,'',location.pathname);try{const j=await api('teken_in',{qr});if(j.ok){key=j.sleutel;ls.set('tb-k',key);me=j.ek}else status('Die QR-kode werk nie meer nie. Vra Jaco vir \'n nuwe een.')}catch(e){status('Geen sein nie. Probeer weer.')}}
+  const c=ls.get('tb-cache',null);if(key&&c&&c.ek){D=c;me=c.ek}
+  if(me){view=isAdmin()?'admin':'work';who=isBoss()?'all':me.id}
+  render();showOffline();if(key){await flush();await sync()}
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+})();
+}
+</script>
+</body>
+</html>
